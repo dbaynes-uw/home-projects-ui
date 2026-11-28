@@ -110,6 +110,9 @@
               <span v-if="getNormalRangeText(marker)" class="marker-range">
                 Normal: {{ getNormalRangeText(marker) }}
               </span>
+              <span v-if="getStatusRange(marker)" class="marker-range">
+                {{ getStatusRange(marker).label }}: {{ getStatusRange(marker).range }}
+              </span>
             </div>
           </div>
         </div>
@@ -165,7 +168,7 @@ import { useRouter } from 'vue-router';
 import EventService from '@/services/EventService';
 import { useMarkerDefinitionStore } from '@/stores/health/MarkerDefinitionStore';
 import { getResultStatus } from '@/services/health-marker-constants';
-import { getHealthMarkerNormalRange } from '@/utils/healthMarkerRange.js';
+import { getHealthMarkerNormalRange, getHealthMarkerStatusRange } from '@/utils/healthMarkerRange.js';
 
 const router = useRouter();
 const markerDefinitionStore = useMarkerDefinitionStore();
@@ -288,6 +291,11 @@ function getDisplayStatus(marker) {
 function getNormalRangeText(marker) {
   const definition = markerDefinitionStore.getDefinitionByName(marker?.marker_name);
   return getHealthMarkerNormalRange(marker, definition);
+}
+
+function getStatusRange(marker) {
+  const definition = markerDefinitionStore.getDefinitionByName(marker?.marker_name);
+  return getHealthMarkerStatusRange(marker, definition);
 }
 
 onMounted(() => {
