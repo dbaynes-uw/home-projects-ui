@@ -288,6 +288,7 @@ import { useHealthMarkerStore } from '@/stores/health/HealthMarkerStore';
 import { useMarkerDefinitionStore } from '@/stores/health/MarkerDefinitionStore';
 import { getHealthMarkerByName, getResultStatus } from '@/services/health-marker-constants';
 import { getLatestHealthMarkerTrendForName } from '@/utils/healthMarkerTrend.js';
+import { getHealthMarkerNormalRange } from '@/utils/healthMarkerRange.js';
 import ConfirmDialogue from '@/components/ConfirmDialogue.vue';
 import EventService from '@/services/EventService';
 
@@ -317,15 +318,7 @@ const markerInfo = computed(() => {
 });
 
 const normalRangeText = computed(() => {
-  const low = healthMarker.value?.normal_range_low ?? markerInfo.value?.normal_range_low;
-  const high = healthMarker.value?.normal_range_high ?? markerInfo.value?.normal_range_high;
-  if (low === null || low === undefined || low === '') {
-    return high === null || high === undefined || high === '' ? '' : `≤ ${high} ${healthMarker.value?.unit || markerInfo.value?.unit || ''}`.trim();
-  }
-  if (high === null || high === undefined || high === '') {
-    return `≥ ${low} ${healthMarker.value?.unit || markerInfo.value?.unit || ''}`.trim();
-  }
-  return `${low} - ${high} ${healthMarker.value?.unit || markerInfo.value?.unit || ''}`.trim();
+  return getHealthMarkerNormalRange(healthMarker.value, markerInfo.value);
 });
 
 // ✅ GET INTELLIGENT STATUS

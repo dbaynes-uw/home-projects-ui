@@ -40,6 +40,10 @@
               <i class="fas fa-plus"></i>
               Add Marker Definition
             </button>
+            <button class="btn btn-primary" @click="handleManageMarkerDefinitions">
+              <i class="fas fa-list"></i>
+              Manage Marker Definitions
+            </button>
           </div>
           
           <!-- ✅ VIEW TOGGLE -->
@@ -752,6 +756,10 @@ function handleCreatePanel() {
 // Navigate to create panel page
 function handleCreateHealthMarkerDefinition() {
   router.push({ name: 'MarkerDefinitionCreate' });
+}
+
+function handleManageMarkerDefinitions() {
+  router.push({ name: 'MarkerDefinitions' });
 }
 // Navigate to edit page
 function handleEdit(marker) {

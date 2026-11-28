@@ -108,6 +108,7 @@ import { useRoute } from 'vue-router'
 import EventService from '@/services/EventService'
 import { useMarkerDefinitionStore } from '@/stores/health/MarkerDefinitionStore'
 import { getLatestHealthMarkerTrends, normalizeHealthMarkerName } from '@/utils/healthMarkerTrend.js'
+import { getHealthMarkerNormalRange } from '@/utils/healthMarkerRange.js'
 
 const route = useRoute()
 const markerDefinitionStore = useMarkerDefinitionStore()
@@ -118,15 +119,7 @@ const errorMessage = ref('')
 const markerId = computed(() => Number(route.params.id))
 const markerInfo = computed(() => markerDefinitionStore.getDefinitionByName(marker.value?.marker_name))
 const unit = computed(() => marker.value?.unit || markerInfo.value?.unit || '')
-const normalRangeText = computed(() => {
-  const low = marker.value?.normal_range_low ?? markerInfo.value?.normal_range_low
-  const high = marker.value?.normal_range_high ?? markerInfo.value?.normal_range_high
-  if (low === null || low === undefined || low === '') {
-    return high === null || high === undefined || high === '' ? '' : `≤ ${high} ${unit.value}`.trim()
-  }
-  if (high === null || high === undefined || high === '') return `≥ ${low} ${unit.value}`.trim()
-  return `${low} - ${high} ${unit.value}`.trim()
-})
+const normalRangeText = computed(() => getHealthMarkerNormalRange(marker.value, markerInfo.value))
 
 const chartPoints = computed(() => {
   const markerName = normalizeHealthMarkerName(marker.value?.marker_name)

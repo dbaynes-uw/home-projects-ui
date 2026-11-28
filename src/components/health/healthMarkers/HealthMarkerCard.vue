@@ -57,14 +57,13 @@
             <span class="metric-unit">{{ healthMarker.unit }}</span>
           </span>
         </div>
-        <div v-if="normalRangeLow || normalRangeHigh" class="metric-item">
+        <div v-if="normalRangeText" class="metric-item">
           <span class="metric-label">
             <i class="fas fa-tachometer-alt"></i>
             Normal Values
           </span>
           <span class="metric-value">
-            {{ normalRangeLow }} - {{ normalRangeHigh }}
-            <span class="metric-unit">{{ healthMarker.unit }}</span>
+            {{ normalRangeText }}
           </span>
         </div>    
         <!-- NOT YET IN PLACEReference Range -->
@@ -154,6 +153,7 @@ import { useMarkerDefinitionStore } from '@/stores/health/MarkerDefinitionStore'
 import { useHealthMarkerStore } from '@/stores/health/HealthMarkerStore';
 import { getHealthMarkerByName, getResultStatus } from '@/services/health-marker-constants';
 import { getLatestHealthMarkerTrendForName } from '@/utils/healthMarkerTrend.js';
+import { getHealthMarkerNormalRange } from '@/utils/healthMarkerRange.js';
 
 // ✅ ROUTER
 const router = useRouter();
@@ -186,14 +186,8 @@ const markerDefinition = computed(() => {
     getHealthMarkerByName(props.healthMarker?.marker_name);
 });
 
-// Fall back to the marker definition's range when the marker itself wasn't saved with one
-const normalRangeLow = computed(() => {
-  return props.healthMarker.normal_range_low || markerDefinition.value?.normal_range_low || '';
-});
-
-const normalRangeHigh = computed(() => {
-  return props.healthMarker.normal_range_high || markerDefinition.value?.normal_range_high || '';
-});
+// Definitions are canonical; marker-level ranges are a fallback for legacy/custom records.
+const normalRangeText = computed(() => getHealthMarkerNormalRange(props.healthMarker, markerDefinition.value));
 
 const derivedStatus = computed(() => {
   if (!props.healthMarker?.marker_name || !props.healthMarker?.marker_result) return null;

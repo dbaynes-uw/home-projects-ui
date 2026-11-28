@@ -140,8 +140,16 @@
             <thead>
               <tr>
                 <th>Type</th>
-                <th>Name</th>
-                <th>Label</th>
+                <th :aria-sort="ariaSort('name')">
+                  <button type="button" class="sort-heading" @click="toggleSort('name')">
+                    Name <span aria-hidden="true">{{ sortIndicator('name') }}</span>
+                  </button>
+                </th>
+                <th :aria-sort="ariaSort('label')">
+                  <button type="button" class="sort-heading" @click="toggleSort('label')">
+                    Label <span aria-hidden="true">{{ sortIndicator('label') }}</span>
+                  </button>
+                </th>
                 <th>Unit</th>
                 <th>Normal Range</th>
                 <th>Category</th>
@@ -215,6 +223,8 @@ const confirmDialogue = ref(null);
 const showForm = ref(false);
 const editingDefinition = ref(null);
 const isSaving = ref(false);
+const sortKey = ref('label');
+const sortDirection = ref('asc');
 
 const formData = ref({
   name: '',
@@ -242,12 +252,35 @@ const customDefinitions = computed(() =>
 
 const sortedDefinitions = computed(() => {
   return [...definitionStore.allDefinitions].sort((a, b) => {
-    // Sort by type first (global vs custom), then by label
+    const primaryDifference = String(a[sortKey.value] || '').localeCompare(String(b[sortKey.value] || ''), undefined, { sensitivity: 'base' });
+    if (primaryDifference !== 0) return sortDirection.value === 'asc' ? primaryDifference : -primaryDifference;
+
+    // Keep global definitions first when the selected field is equal.
     if (a.is_global && !b.is_global) return -1;
     if (!a.is_global && b.is_global) return 1;
-    return (a.label || '').localeCompare(b.label || '');
+    const secondaryKey = sortKey.value === 'name' ? 'label' : 'name';
+    return String(a[secondaryKey] || '').localeCompare(String(b[secondaryKey] || ''), undefined, { sensitivity: 'base' });
   });
 });
+
+function toggleSort(key) {
+  if (sortKey.value === key) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
+    return;
+  }
+  sortKey.value = key;
+  sortDirection.value = 'asc';
+}
+
+function sortIndicator(key) {
+  if (sortKey.value !== key) return '↕';
+  return sortDirection.value === 'asc' ? '↑' : '↓';
+}
+
+function ariaSort(key) {
+  if (sortKey.value !== key) return 'none';
+  return sortDirection.value === 'asc' ? 'ascending' : 'descending';
+}
 
 function editDefinition(def) {
   editingDefinition.value = def;
@@ -545,6 +578,24 @@ onMounted(async () => {
   border-bottom: 2px solid #e5e7eb;
 }
 
+.sort-heading {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sort-heading:hover,
+.sort-heading:focus-visible {
+  text-decoration: underline;
+}
+
 .definitions-table td {
   padding: 1rem;
   border-bottom: 1px solid #e5e7eb;
@@ -617,6 +668,24 @@ onMounted(async () => {
   
   .definitions-table {
     overflow-x: auto;
+  }
+
+  .sort-heading {
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
+  .sort-heading:hover,
+  .sort-heading:focus-visible {
+    text-decoration: underline;
   }
   
   .modal-content {
