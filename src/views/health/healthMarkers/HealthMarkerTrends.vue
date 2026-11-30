@@ -258,7 +258,7 @@ onMounted(async () => {
 @import '@/assets/styles/health/health-shared.css';
 
 .marker-trends-wrapper { min-height: 100vh; }
-.page-wrapper { padding-bottom: 1.5rem; }
+.page-wrapper { min-height: 0; padding: 1rem; }
 .breadcrumb-link { color: #fff; text-decoration: none; }
 .breadcrumb-link:hover { text-decoration: underline; }
 .breadcrumb-separator { margin: 0 0.75rem; opacity: 0.7; }
