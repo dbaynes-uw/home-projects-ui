@@ -224,13 +224,20 @@
             <i class="fas fa-folder"></i>
             Filter by Panel:
           </label>
-          <select v-model="selectedPanelId" class="date-filter-select">
+          <select v-model="selectedPanelFilter" class="date-filter-select">
             <option :value="null">All Panels</option>
-            <option v-for="panel in panels" :key="panel.id" :value="panel.id">
-              {{ panel.panel_name }} ({{ formatTestDate(panel.test_date) }})
-            </option>
+            <optgroup label="Panel types (all dates)">
+              <option v-for="family in panelFamilies" :key="family.key" :value="`family:${family.key}`">
+                {{ family.name }} — all {{ family.count }} panel{{ family.count === 1 ? '' : 's' }}
+              </option>
+            </optgroup>
+            <optgroup label="Individual panels">
+              <option v-for="panel in panels" :key="panel.id" :value="`panel:${panel.id}`">
+                {{ panel.panel_name }} ({{ formatTestDate(panel.test_date) }})
+              </option>
+            </optgroup>
           </select>
-          <button v-if="selectedPanelId" class="btn-clear-filter" @click="selectedPanelId = null">
+          <button v-if="selectedPanelFilter" class="btn-clear-filter" @click="selectedPanelFilter = null">
             <i class="fas fa-times"></i>
             Clear Filter
           </button>
@@ -482,6 +489,7 @@ import HealthMarkerIndex from '@/components/health/healthMarkers/HealthMarkerInd
 import ConfirmDialogue from '@/components/ConfirmDialogue.vue';
 import EventService from '@/services/EventService';
 import { getLatestHealthMarkerTrends } from '@/utils/healthMarkerTrend.js';
+import { getPanelFamilies, getSelectedPanelIds } from '@/utils/healthPanelFilter.js';
 
 // ✅ ROUTER & STORE
 const router = useRouter();
@@ -495,7 +503,7 @@ const mixedItems = ref([]);
 const panels = ref([]);
 const viewMode = ref('panels'); // 'grouped', 'markers', 'panels'
 const selectedTestDate = ref(null);
-const selectedPanelId = ref(null);
+const selectedPanelFilter = ref(null);
 const selectedMarkerName = ref(null);
 const searchQuery = ref('');
 const selectedTrend = ref(null);
@@ -512,6 +520,8 @@ const views = [
 const healthMarkers = computed(() => healthMarkerStore.allHealthMarkers);
 const isLoading = computed(() => healthMarkerStore.isLoading);
 const healthMarkerCount = computed(() => healthMarkerStore.healthMarkerCount);
+const panelFamilies = computed(() => getPanelFamilies(panels.value));
+const selectedPanelIds = computed(() => getSelectedPanelIds(panels.value, selectedPanelFilter.value));
 const uniquePanelNames = computed(() => {
   const names = new Set(panels.value.map(p => p.panel_name));
   return Array.from(names);
@@ -592,7 +602,7 @@ const uniqueTestDates = computed(() => {
 const baseFilteredMarkers = computed(() => {
   let markers = healthMarkers.value;
   if (selectedTestDate.value) markers = markers.filter(m => m.marker_date === selectedTestDate.value);
-  if (selectedPanelId.value) markers = markers.filter(m => m.health_marker_panel_id === selectedPanelId.value);
+  if (selectedPanelIds.value) markers = markers.filter(m => m.health_marker_panel_id != null && selectedPanelIds.value.has(String(m.health_marker_panel_id)));
   if (selectedMarkerName.value) markers = markers.filter(m => m.marker_name === selectedMarkerName.value);
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase();
@@ -622,7 +632,7 @@ const filteredMarkers = computed(() => {
 const filteredPanels = computed(() => {
   let panelList = panels.value;
   if (selectedTestDate.value) panelList = panelList.filter(p => p.test_date === selectedTestDate.value);
-  if (selectedPanelId.value) panelList = panelList.filter(p => p.id === selectedPanelId.value);
+  if (selectedPanelIds.value) panelList = panelList.filter(p => selectedPanelIds.value.has(String(p.id)));
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase();
     panelList = panelList.filter(panel => {
@@ -653,8 +663,8 @@ const filteredMixedItems = computed(() => {
       return false;
     });
   }
-  if (selectedPanelId.value) {
-    items = items.filter(item => item.type === 'panel' && item.id === selectedPanelId.value);
+  if (selectedPanelIds.value) {
+    items = items.filter(item => item.type === 'panel' && selectedPanelIds.value.has(String(item.id)));
   }
   if (selectedMarkerName.value) {
     items = items.filter(item =>
