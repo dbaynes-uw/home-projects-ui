@@ -95,7 +95,7 @@
               class="trend-point-target"
               tabindex="0"
               role="button"
-              :aria-label="`${point.formattedDate}: ${point.value} ${unit}`"
+              :aria-label="`${point.formattedDate}: ${point.value} ${unit}. ${point.intervalLabel}`"
               @pointerenter="showPointOnHover($event, point)"
               @pointerleave="hidePointOnHover($event, point)"
               @focus="activePoint = point"
@@ -109,12 +109,13 @@
               <circle :cx="point.x" :cy="point.y" r="5" class="trend-point" />
             </g>
             <g v-if="activePoint" class="point-tooltip" :transform="`translate(${tooltipPosition.x}, ${tooltipPosition.y})`" aria-hidden="true">
-              <rect width="160" height="48" rx="6" />
+              <rect width="250" height="67" rx="6" />
               <text x="10" y="19">{{ activePoint.formattedDate }}</text>
               <text x="10" y="37">{{ activePoint.value }} {{ unit }}</text>
+              <text x="10" y="56">{{ activePoint.intervalLabel }}</text>
             </g>
           </svg>
-          <p class="chart-note">Hover over or select a point to see its date and result. The line shows numeric results only.</p>
+          <p class="chart-note">Hover over or select a point to see its date, result, and time since the previous numeric reading.</p>
         </div>
       </section>
     </main>
@@ -128,6 +129,7 @@ import EventService from '@/services/EventService'
 import { useMarkerDefinitionStore } from '@/stores/health/MarkerDefinitionStore'
 import { getLatestHealthMarkerTrends, normalizeHealthMarkerName } from '@/utils/healthMarkerTrend.js'
 import { getHealthMarkerNormalRange } from '@/utils/healthMarkerRange.js'
+import { formatReadingInterval } from '@/utils/readingInterval.js'
 
 const route = useRoute()
 const markerDefinitionStore = useMarkerDefinitionStore()
@@ -143,8 +145,8 @@ const normalRangeText = computed(() => getHealthMarkerNormalRange(marker.value, 
 const tooltipPosition = computed(() => {
   if (!activePoint.value) return { x: 0, y: 0 }
   return {
-    x: Math.max(0, Math.min(640, activePoint.value.x - 80)),
-    y: activePoint.value.y < 62 ? activePoint.value.y + 16 : activePoint.value.y - 60,
+    x: Math.max(0, Math.min(550, activePoint.value.x - 125)),
+    y: activePoint.value.y < 81 ? activePoint.value.y + 16 : activePoint.value.y - 79,
   }
 })
 
@@ -201,6 +203,7 @@ const chartPoints = computed(() => {
 
   return readings.map((reading, index) => {
     const date = new Date(`${reading.marker_date}T00:00:00`)
+    const interval = index > 0 ? formatReadingInterval(readings[index - 1].marker_date, reading.marker_date) : null
     const x = readings.length === 1 || dateRange === 0
       ? (xStart + xEnd) / 2
       : xStart + ((date.getTime() - firstDate) / dateRange) * (xEnd - xStart)
@@ -211,6 +214,7 @@ const chartPoints = computed(() => {
       y,
       value: formatNumber(reading.numericValue),
       formattedDate: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      intervalLabel: index === 0 ? 'First reading' : interval ? `Since last: ${interval}` : 'Previous interval unavailable',
       index,
     }
   })
