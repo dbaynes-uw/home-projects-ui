@@ -80,7 +80,7 @@
             <span>{{ firstPoint.value }} → {{ latestPoint.value }} {{ unit }}</span>
           </div>
 
-          <svg class="trend-chart" viewBox="0 0 800 360" role="img" :aria-label="`${markerInfo?.label || marker?.marker_name} results over time`">
+          <svg class="trend-chart" viewBox="0 0 800 360" role="group" :aria-label="`${markerInfo?.label || marker?.marker_name} results over time`">
             <g class="grid-lines">
               <line v-for="(line, index) in gridLines" :key="`grid-${index}`" x1="72" :y1="line.y" x2="780" :y2="line.y" />
             </g>
@@ -89,13 +89,32 @@
               <text v-for="(tick, index) in xTicks" :key="`x-${index}`" :x="tick.x" y="340" text-anchor="middle">{{ tick.label }}</text>
             </g>
             <polyline :points="linePoints" class="trend-line" />
-            <g v-for="point in chartPoints" :key="point.id">
-              <circle :cx="point.x" :cy="point.y" r="5" class="trend-point">
-                <title>{{ point.formattedDate }}: {{ point.value }} {{ unit }}</title>
-              </circle>
+            <g
+              v-for="point in chartPoints"
+              :key="point.id"
+              class="trend-point-target"
+              tabindex="0"
+              role="button"
+              :aria-label="`${point.formattedDate}: ${point.value} ${unit}`"
+              @pointerenter="showPointOnHover($event, point)"
+              @pointerleave="hidePointOnHover($event, point)"
+              @focus="activePoint = point"
+              @blur="clearActivePoint(point)"
+              @click="activePoint = point"
+              @keydown.enter.prevent="activePoint = point"
+              @keydown.space.prevent="activePoint = point"
+              @keydown.esc="activePoint = null"
+            >
+              <circle :cx="point.x" :cy="point.y" r="14" class="trend-point-hit-area" />
+              <circle :cx="point.x" :cy="point.y" r="5" class="trend-point" />
+            </g>
+            <g v-if="activePoint" class="point-tooltip" :transform="`translate(${tooltipPosition.x}, ${tooltipPosition.y})`" aria-hidden="true">
+              <rect width="160" height="48" rx="6" />
+              <text x="10" y="19">{{ activePoint.formattedDate }}</text>
+              <text x="10" y="37">{{ activePoint.value }} {{ unit }}</text>
             </g>
           </svg>
-          <p class="chart-note">Readings are ordered by test date. The line shows numeric results only.</p>
+          <p class="chart-note">Hover over or select a point to see its date and result. The line shows numeric results only.</p>
         </div>
       </section>
     </main>
@@ -114,12 +133,32 @@ const route = useRoute()
 const markerDefinitionStore = useMarkerDefinitionStore()
 const marker = ref(null)
 const allMarkers = ref([])
+const activePoint = ref(null)
 const isLoading = ref(true)
 const errorMessage = ref('')
 const markerId = computed(() => Number(route.params.id))
 const markerInfo = computed(() => markerDefinitionStore.getDefinitionByName(marker.value?.marker_name))
 const unit = computed(() => marker.value?.unit || markerInfo.value?.unit || '')
 const normalRangeText = computed(() => getHealthMarkerNormalRange(marker.value, markerInfo.value))
+const tooltipPosition = computed(() => {
+  if (!activePoint.value) return { x: 0, y: 0 }
+  return {
+    x: Math.max(0, Math.min(640, activePoint.value.x - 80)),
+    y: activePoint.value.y < 62 ? activePoint.value.y + 16 : activePoint.value.y - 60,
+  }
+})
+
+function showPointOnHover(event, point) {
+  if (event.pointerType !== 'touch') activePoint.value = point
+}
+
+function hidePointOnHover(event, point) {
+  if (event.pointerType !== 'touch') clearActivePoint(point)
+}
+
+function clearActivePoint(point) {
+  if (activePoint.value?.id === point.id) activePoint.value = null
+}
 
 const chartPoints = computed(() => {
   const markerName = normalizeHealthMarkerName(marker.value?.marker_name)
@@ -284,6 +323,12 @@ onMounted(async () => {
 .axis-labels text { fill: #64748b; font-size: 12px; }
 .trend-line { fill: none; stroke: #667eea; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .trend-point { fill: #667eea; stroke: #fff; stroke-width: 2; }
+.trend-point-target { cursor: pointer; }
+.trend-point-target:focus-visible .trend-point { stroke: #1e293b; stroke-width: 3; }
+.trend-point-hit-area { fill: transparent; }
+.point-tooltip { pointer-events: none; }
+.point-tooltip rect { fill: #1e293b; }
+.point-tooltip text { fill: #fff; font-size: 13px; }
 .chart-note { color: #64748b; font-size: .85rem; margin: .5rem 0 0; }
 .trend-state { min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .5rem; text-align: center; color: #64748b; background: #fff; border-radius: 14px; padding: 2rem; }
 .trend-state > i { font-size: 2rem; color: #667eea; }
