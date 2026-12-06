@@ -13,8 +13,8 @@ export const HEALTH_MARKERS = [
     icon: 'mdi-water-percent'
   },
   {
-    name: 'Hemoglobin A1c',
-    label: 'Hemoglobin A1c',
+    name: 'Hemoglobin A1C',
+    label: 'Hemoglobin A1C',
     unit: '%',
     normalRange: '< 5.7%',
     prediabetesRange: '5.7% - 6.4%',
@@ -451,7 +451,7 @@ export const getResultStatus = (markerNameOrDef, testResult) => {
     };
   }  
   // ✅ A1C LOGIC
-  if (markerName === 'Hemoglobin A1c') {
+  if (markerName === 'Hemoglobin A1C') {
     if (result < 5.7) {
       return { 
         type: 'success', 
