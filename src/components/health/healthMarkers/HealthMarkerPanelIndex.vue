@@ -4,16 +4,17 @@
       <table class="panel-table">
         <thead>
           <tr>
-            <th>Panel Name</th>
-            <th>Test Date</th>
-            <th>Markers</th>
-            <th>Lab</th>
-            <th>Doctor</th>
+            <th v-for="column in sortColumns" :key="column.field" :aria-sort="sortField === column.field ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'">
+              <button type="button" class="sort-button" @click="setSort(column.field)">
+                {{ column.label }}
+                <i :class="getSortIcon(column.field)" aria-hidden="true"></i>
+              </button>
+            </th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          <template v-for="panel in panels" :key="panel.id">
+          <template v-for="panel in sortedPanels" :key="panel.id">
           <tr @dblclick="$emit('view', panel)">
             <td>
               <button
@@ -71,7 +72,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import HealthMarkerIndex from '@/components/health/healthMarkers/HealthMarkerIndex.vue';
-import { groupMarkersByPanel } from '@/utils/healthMarkerView.js';
+import { getPanelMarkerCount, groupMarkersByPanel, sortHealthMarkerPanels } from '@/utils/healthMarkerView.js';
 
 const props = defineProps({
   panels: { type: Array, required: true },
@@ -83,6 +84,30 @@ defineEmits(['view', 'edit', 'delete', 'edit-marker', 'delete-marker']);
 
 const expandedPanels = ref(new Set());
 const markersByPanel = computed(() => groupMarkersByPanel(props.markers));
+const sortField = ref('testDate');
+const sortDirection = ref('desc');
+const sortColumns = [
+  { field: 'panelName', label: 'Panel Name' },
+  { field: 'testDate', label: 'Test Date' },
+  { field: 'markers', label: 'Markers' },
+  { field: 'lab', label: 'Lab' },
+  { field: 'doctor', label: 'Doctor' }
+];
+const sortedPanels = computed(() => sortHealthMarkerPanels(props.panels, sortField.value, sortDirection.value));
+
+function setSort(field) {
+  if (sortField.value === field) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortField.value = field;
+    sortDirection.value = field === 'testDate' ? 'desc' : 'asc';
+  }
+}
+
+function getSortIcon(field) {
+  if (sortField.value !== field) return 'fas fa-sort sort-icon';
+  return `fas fa-sort-${sortDirection.value === 'asc' ? 'up' : 'down'} sort-icon sort-icon-active`;
+}
 
 function isExpanded(id) {
   return expandedPanels.value.has(String(id));
@@ -95,8 +120,7 @@ function toggleExpanded(id) {
 }
 
 function markerCount(panel) {
-  if (Array.isArray(panel.health_markers)) return panel.health_markers.length;
-  return panel.marker_count ?? panel.status_summary?.total ?? '-';
+  return getPanelMarkerCount(panel) ?? '-';
 }
 
 function formatDate(dateString) {
@@ -144,6 +168,24 @@ function formatDate(dateString) {
   border-bottom: 1px solid #e5e7eb;
   color: #374151;
 }
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.sort-icon { opacity: 0.5; }
+.sort-icon-active { opacity: 1; }
 
 .panel-name {
   padding: 0;
