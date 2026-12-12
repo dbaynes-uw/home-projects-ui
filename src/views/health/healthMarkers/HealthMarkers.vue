@@ -276,22 +276,25 @@
     <div class="content-wrapper">
       <div class="view-mode-toggle">
         <button
-          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'grouped' }]"
-          @click="viewMode = 'grouped'; currentView = 'cards'"
+          :class="['toggle-btn', { active: viewMode === 'grouped' }]"
+          :aria-pressed="viewMode === 'grouped'"
+          @click="selectViewMode('grouped')"
         >
           <i class="fas fa-layer-group"></i>
           Grouped (Panels + Markers)
         </button>
         <button
-          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'panels' }]"
-          @click="viewMode = 'panels'; currentView = 'cards'"
+          :class="['toggle-btn', { active: viewMode === 'panels' }]"
+          :aria-pressed="viewMode === 'panels'"
+          @click="selectViewMode('panels')"
         >
           <i class="fas fa-folder"></i>
           Panels Only
         </button>
         <button
-          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'markers' }]"
-          @click="viewMode = 'markers'; currentView = 'cards'"
+          :class="['toggle-btn', { active: viewMode === 'markers' }]"
+          :aria-pressed="viewMode === 'markers'"
+          @click="selectViewMode('markers')"
         >
           <i class="fas fa-list"></i>
           All Markers
@@ -449,12 +452,27 @@
       </div>
 
       <!-- ✅ TABLE VIEW -->
-      <HealthMarkerIndex
-        v-else-if="currentView === 'table'"
-        :healthMarkers="filteredMarkers"
-        @edit="handleEdit"
-        @delete="handleDelete"
-      />
+      <div v-else-if="currentView === 'table'">
+        <HealthMarkerPanelIndex
+          v-if="tableItems.panels !== null"
+          :panels="tableItems.panels"
+          :grouped="viewMode === 'grouped'"
+          :markers="filteredMarkers"
+          @view="viewPanel"
+          @edit="editPanel"
+          @delete="deletePanel"
+          @edit-marker="handleEdit"
+          @delete-marker="handleDelete"
+        />
+        <div v-if="tableItems.markers !== null && (viewMode !== 'grouped' || tableItems.markers.length > 0)">
+          <h2 v-if="viewMode === 'grouped'" class="standalone-heading">Standalone Markers</h2>
+          <HealthMarkerIndex
+            :healthMarkers="tableItems.markers"
+            @edit="handleEdit"
+            @delete="handleDelete"
+          />
+        </div>
+      </div>
 
       <!-- ✅ CALENDAR VIEW (COMING SOON) -->
       <div v-else-if="currentView === 'calendar'" class="coming-soon">
@@ -485,10 +503,12 @@ import HealthDashboardNav from '@/components/health/shared/HealthDashboardNav.vu
 import HealthMarkerCard from '@/components/health/healthMarkers/HealthMarkerCard.vue';
 import HealthMarkerPanelCard from '@/components/health/healthMarkers/HealthMarkerPanelCard.vue';
 import HealthMarkerIndex from '@/components/health/healthMarkers/HealthMarkerIndex.vue';
+import HealthMarkerPanelIndex from '@/components/health/healthMarkers/HealthMarkerPanelIndex.vue';
 import ConfirmDialogue from '@/components/ConfirmDialogue.vue';
 import EventService from '@/services/EventService';
 import { getLatestHealthMarkerTrends } from '@/utils/healthMarkerTrend.js';
 import { getPanelFamilies, getSelectedPanelIds } from '@/utils/healthPanelFilter.js';
+import { getHealthMarkerTableItems } from '@/utils/healthMarkerView.js';
 
 // ✅ ROUTER & STORE
 const router = useRouter();
@@ -496,7 +516,7 @@ const healthMarkerStore = useHealthMarkerStore();
 const markerDefinitionStore = useMarkerDefinitionStore();
 
 // ✅ STATE
-const currentView = ref('cards');
+const currentView = ref('table');
 const confirmDialogue = ref(null);
 const mixedItems = ref([]);
 const panels = ref([]);
@@ -583,6 +603,13 @@ function toggleTrendFilter(trend) {
   selectedTrend.value = selectedTrend.value === trend ? null : trend;
 }
 
+function selectViewMode(mode) {
+  viewMode.value = mode;
+  if (currentView.value !== 'cards' && currentView.value !== 'table') {
+    currentView.value = 'cards';
+  }
+}
+
 // ✅ AUTO-SWITCH VIEW WHEN FILTERING BY MARKER NAME
 watch(selectedMarkerName, (name) => {
   if (name) viewMode.value = 'markers';
@@ -655,6 +682,9 @@ const filteredPanels = computed(() => {
 
 const filteredMixedItems = computed(() => {
   let items = mixedItems.value;
+  const matchingPanelIds = new Set(filteredMarkers.value
+    .filter(marker => marker.health_marker_panel_id != null)
+    .map(marker => String(marker.health_marker_panel_id)));
   if (selectedTestDate.value) {
     items = items.filter(item => {
       if (item.type === 'panel') return item.test_date === selectedTestDate.value;
@@ -667,7 +697,9 @@ const filteredMixedItems = computed(() => {
   }
   if (selectedMarkerName.value) {
     items = items.filter(item =>
-      item.type === 'marker' && item.marker_name === selectedMarkerName.value
+      item.type === 'panel'
+        ? matchingPanelIds.has(String(item.id))
+        : item.marker_name === selectedMarkerName.value
     );
   }
   if (searchQuery.value) {
@@ -677,19 +709,25 @@ const filteredMixedItems = computed(() => {
         ? [item.panel_name, item.lab_name, item.doctor_name, item.test_date]
         : [item.panel_name, item.marker_name, item.status, item.marker_result, item.unit, item.lab_name, item.doctor_name, item.marker_date];
 
-      return searchableFields.some(value => String(value || '').toLowerCase().includes(query));
+      return searchableFields.some(value => String(value || '').toLowerCase().includes(query)) ||
+        (item.type === 'panel' && matchingPanelIds.has(String(item.id)));
     });
   }
   if (selectedTrend.value) {
     items = items.filter(item => {
       if (item.type === 'marker') return trendingMarkerIds.value.has(item.id);
-      return healthMarkers.value.some(marker =>
-        marker.health_marker_panel_id === item.id && trendingMarkerIds.value.has(marker.id)
-      );
+      return matchingPanelIds.has(String(item.id));
     });
   }
   return items;
 });
+
+const tableItems = computed(() => getHealthMarkerTableItems(
+  viewMode.value,
+  filteredPanels.value,
+  filteredMarkers.value,
+  filteredMixedItems.value
+));
 
 const dateSummary = computed(() => {
   if (!selectedTestDate.value) return null;
@@ -793,6 +831,7 @@ async function handleDelete(marker) {
 
   try {
     await healthMarkerStore.deleteHealthMarker(marker.id);
+    await Promise.all([fetchMixedView(), fetchPanels()]);
     
     await confirmDialogue.value.show({
       title: "Marker Deleted",
@@ -841,7 +880,11 @@ async function deletePanel(panel) {
 
   try {
     await EventService.deleteHealthMarkerPanel(panel.id);
-    await fetchMixedView();
+    await Promise.all([
+      fetchMixedView(),
+      fetchPanels(),
+      healthMarkerStore.fetchHealthMarkers()
+    ]);
     
     await confirmDialogue.value.show({
       title: "Panel Deleted",
@@ -1270,6 +1313,12 @@ onMounted(async () => {
 /* Content wrapper spacing */
 .content-wrapper {
   padding-bottom: 120px;
+}
+
+.standalone-heading {
+  margin: 1.5rem 0 0.75rem;
+  color: #374151;
+  font-size: 1.2rem;
 }
 
 /* Responsive */
