@@ -46,19 +46,6 @@
             </button>
           </div>
           
-          <!-- ✅ VIEW TOGGLE -->
-          <div class="view-toggle">
-            <button
-              v-for="view in views"
-              :key="view.value"
-              :class="['view-btn', { active: currentView === view.value }]"
-              @click="currentView = view.value"
-              :title="view.label"
-            >
-              <i :class="`fas fa-${view.icon}`"></i>
-              <span class="view-label">{{ view.label }}</span>
-            </button>
-          </div>
         </div>
 
         <!-- ✅ STATS CARDS -->
@@ -287,6 +274,43 @@
         </div>
     <!-- ✅ CONTENT AREA -->
     <div class="content-wrapper">
+      <div class="view-mode-toggle">
+        <button
+          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'grouped' }]"
+          @click="viewMode = 'grouped'; currentView = 'cards'"
+        >
+          <i class="fas fa-layer-group"></i>
+          Grouped (Panels + Markers)
+        </button>
+        <button
+          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'panels' }]"
+          @click="viewMode = 'panels'; currentView = 'cards'"
+        >
+          <i class="fas fa-folder"></i>
+          Panels Only
+        </button>
+        <button
+          :class="['toggle-btn', { active: currentView === 'cards' && viewMode === 'markers' }]"
+          @click="viewMode = 'markers'; currentView = 'cards'"
+        >
+          <i class="fas fa-list"></i>
+          All Markers
+        </button>
+      </div>
+
+      <div class="view-toggle">
+        <button
+          v-for="view in views"
+          :key="view.value"
+          :class="['view-btn', { active: currentView === view.value }]"
+          @click="currentView = view.value"
+          :title="view.label"
+        >
+          <i :class="`fas fa-${view.icon}`"></i>
+          <span class="view-label">{{ view.label }}</span>
+        </button>
+      </div>
+
       <!-- ✅ LOADING STATE -->
       <div v-if="isLoading" class="loading-state">
         <i class="fas fa-spinner fa-spin"></i>
@@ -295,31 +319,6 @@
 
       <!-- ✅ CARD VIEW -->
       <div v-else-if="currentView === 'cards'">
-        <!-- View Toggle -->
-        <div class="view-mode-toggle">
-          <button 
-            :class="['toggle-btn', { active: viewMode === 'grouped' }]"
-            @click="viewMode = 'grouped'"
-          >
-            <i class="fas fa-layer-group"></i>
-            Grouped (Panels + Markers)
-          </button>
-          <button 
-            :class="['toggle-btn', { active: viewMode === 'panels' }]"
-            @click="viewMode = 'panels'"
-          >
-            <i class="fas fa-folder"></i>
-            Panels Only
-          </button>
-          <button 
-            :class="['toggle-btn', { active: viewMode === 'markers' }]"
-            @click="viewMode = 'markers'"
-          >
-            <i class="fas fa-list"></i>
-            All Markers
-          </button>
-        </div>
-
         <!-- ✅ DATE SUMMARY (when date is filtered) -->
         <div v-if="dateSummary && (viewMode === 'markers' || viewMode === 'grouped')" class="date-summary-card">
           <div class="summary-header">
@@ -979,7 +978,7 @@ onMounted(async () => {
 .view-mode-toggle {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 2rem;
+  margin-bottom: 0.75rem;
   background: white;
   padding: 0.5rem;
   border-radius: 8px;
@@ -1203,6 +1202,7 @@ onMounted(async () => {
 .view-toggle {
   display: flex;
   gap: 0.5rem;
+  margin-bottom: 2rem;
   background: white;
   padding: 0.25rem;
   border-radius: 8px;
@@ -1395,6 +1395,7 @@ onMounted(async () => {
 
   .controls-row,
   .controls-left,
+  .view-mode-toggle,
   .view-toggle,
   .date-filter-section {
     width: 100%;
@@ -1403,6 +1404,11 @@ onMounted(async () => {
   }
 
   .controls-left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-mode-toggle {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
