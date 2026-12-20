@@ -20,7 +20,7 @@ export const ROUTE_GROUPS = {
   },
   coins: {
     label: '🪙 Coins',
-    routes: ['CoinList', 'CoinCreate', 'CoinEdit'],
+    routes: ['Coins', 'CoinCreate', 'CoinEdit'],
   },
   events: {
     label: '📅 Events',

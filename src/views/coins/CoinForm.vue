@@ -1,7 +1,7 @@
 <template>
   <main class="coin-form-page">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <router-link :to="{ name: 'CoinList' }"><i class="fas fa-coins"></i> Collection</router-link>
+      <router-link :to="collectionRoute"><i class="fas fa-coins"></i> Collection</router-link>
       <i class="fas fa-chevron-right" aria-hidden="true"></i>
       <span>{{ isEditing ? 'Edit coin' : 'Add a coin' }}</span>
     </nav>
@@ -48,7 +48,7 @@
           <i v-if="isLoading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
           {{ isLoading ? 'Saving…' : isEditing ? 'Save changes' : 'Add coin' }}
         </BaseButton>
-        <BaseButton type="button" variant="secondary" :disabled="isLoading" @click="router.push({ name: 'CoinList' })">Cancel</BaseButton>
+        <BaseButton type="button" variant="secondary" :disabled="isLoading" @click="router.push(collectionRoute)">Cancel</BaseButton>
       </div>
     </form>
   </main>
@@ -56,7 +56,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
@@ -64,11 +64,14 @@ import { useCoinStore } from '@/stores/coins/CoinStore.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
+const route = useRoute()
 const coinStore = useCoinStore()
 const isEditing = computed(() => Boolean(props.id))
 const isLoading = computed(() => coinStore.isLoading)
 const errorMessage = ref('')
 const form = reactive(emptyCoin())
+const returnView = route.query.view === 'table' ? 'table' : 'cards'
+const collectionRoute = computed(() => ({ name: 'Coins', query: { view: returnView } }))
 
 onMounted(async () => {
   if (!isEditing.value) return
@@ -91,7 +94,7 @@ async function saveCoin() {
   try {
     if (isEditing.value) await coinStore.updateCoin(payload)
     else await coinStore.createCoin(payload)
-    router.push({ name: 'CoinList' })
+    router.push(collectionRoute.value)
   } catch (error) {
     const messages = error.response?.data?.errors
     errorMessage.value = Array.isArray(messages) ? messages.join(' ') : 'The coin could not be saved. Check the fields and try again.'

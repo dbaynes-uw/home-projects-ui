@@ -92,7 +92,7 @@ const routes = [
   // ✅ COINS
   {
     path: "/coins",
-    name: "CoinList",
+    name: "Coins",
     component: () => import('@/views/coins/CoinList.vue'),
     meta: { requiresAuth: true}
   },

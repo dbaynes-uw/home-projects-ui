@@ -268,7 +268,7 @@ export default {
           icon: "fas fa-book-open"
         },
         {
-          label: "CoinList",
+          label: "Coins",
           url: "/coins",
           title: "Coins",
           icon: "fas fa-coins"

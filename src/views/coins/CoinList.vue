@@ -6,7 +6,17 @@
         <h1><i class="fas fa-coins" aria-hidden="true"></i> Coin Collection</h1>
         <p class="page-subtitle">Keep your collection, costs, and estimated values together.</p>
       </div>
-      <BaseButton variant="primary" icon="plus" @click="router.push({ name: 'CoinCreate' })">Add a coin</BaseButton>
+      <div class="heading-actions">
+        <div class="view-toggle" role="group" aria-label="Collection layout">
+          <button type="button" :class="['view-toggle__button', { active: currentView === 'cards' }]" :aria-pressed="currentView === 'cards'" @click="currentView = 'cards'">
+            <i class="fas fa-th-large" aria-hidden="true"></i> Cards
+          </button>
+          <button type="button" :class="['view-toggle__button', { active: currentView === 'table' }]" :aria-pressed="currentView === 'table'" @click="currentView = 'table'">
+            <i class="fas fa-table" aria-hidden="true"></i> Table
+          </button>
+        </div>
+        <BaseButton variant="primary" icon="plus" @click="router.push({ name: 'CoinCreate' })">Add a coin</BaseButton>
+      </div>
     </header>
 
     <section class="collection-summary" aria-label="Collection summary">
@@ -27,9 +37,10 @@
       <i class="fas fa-triangle-exclamation"></i><p>{{ loadError }}</p>
       <BaseButton variant="secondary" @click="loadCoins">Try again</BaseButton>
     </div>
-    <div v-else-if="filteredCoins.length" class="coin-grid">
+    <div v-else-if="filteredCoins.length && currentView === 'cards'" class="coin-grid">
       <CoinCard v-for="coin in filteredCoins" :key="coin.id" :coin="coin" @edit="editCoin" @delete="confirmDelete" />
     </div>
+    <CoinIndex v-else-if="filteredCoins.length" :coins="filteredCoins" @edit="editCoin" @delete="confirmDelete" />
     <div v-else class="state-panel empty-state">
       <span class="empty-medallion"><i class="fas fa-coins"></i></span>
       <h2>{{ searchText ? 'No matching coins' : 'Your collection starts here' }}</h2>
@@ -43,17 +54,20 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ConfirmDialogue from '@/components/ConfirmDialogue.vue'
 import CoinCard from '@/components/coins/CoinCard.vue'
+import CoinIndex from '@/components/coins/CoinIndex.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
 
 const router = useRouter()
+const route = useRoute()
 const coinStore = useCoinStore()
 const confirmDialogue = ref(null)
 const searchText = ref('')
 const loadError = ref('')
+const currentView = ref(route.query.view === 'table' ? 'table' : 'cards')
 const coins = computed(() => coinStore.allCoins)
 const isLoading = computed(() => coinStore.isLoading)
 const filteredCoins = computed(() => {
@@ -77,7 +91,7 @@ async function loadCoins() {
 }
 
 function editCoin(coin) {
-  router.push({ name: 'CoinEdit', params: { id: coin.id } })
+  router.push({ name: 'CoinEdit', params: { id: coin.id }, query: { view: currentView.value } })
 }
 
 async function confirmDelete(coin) {
@@ -103,6 +117,11 @@ function formatCurrency(value) {
 <style scoped>
 .coin-page { max-width: 1200px; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 1.5rem; }
+.heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap; }
+.view-toggle { display: inline-flex; gap: 0.2rem; padding: 0.25rem; border: 1px solid #e1e6ef; border-radius: 0.7rem; background: white; }
+.view-toggle__button { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.7rem; border: 0; border-radius: 0.45rem; background: transparent; color: #64748b; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.view-toggle__button.active { background: #edf2fb; color: #304d87; font-weight: 700; }
+.view-toggle__button:focus-visible { outline: 2px solid #5575bb; outline-offset: 2px; }
 .eyebrow { margin: 0 0 0.35rem; color: #a17421; letter-spacing: 0.14em; font-size: 0.72rem; font-weight: 800; }
 h1 { display: flex; align-items: center; gap: 0.7rem; margin: 0; color: #17233b; font-size: clamp(1.7rem, 4vw, 2.25rem); }
 h1 i { color: #bd8a2c; }
@@ -128,5 +147,5 @@ h1 i { color: #bd8a2c; }
 .empty-state p { margin: 0 0 0.7rem; }
 .spinner { width: 1.8rem; height: 1.8rem; border: 3px solid #e4e9f2; border-top-color: #9a752d; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 600px) { .page-heading { align-items: flex-start; flex-direction: column; } .collection-tools { align-items: flex-start; flex-direction: column; } .search-box { width: 100%; box-sizing: border-box; } }
+@media (max-width: 600px) { .page-heading { align-items: flex-start; flex-direction: column; } .heading-actions { width: 100%; justify-content: space-between; } .collection-tools { align-items: flex-start; flex-direction: column; } .search-box { width: 100%; box-sizing: border-box; } }
 </style>
