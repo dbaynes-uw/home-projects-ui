@@ -142,6 +142,13 @@ export default {
           url: '/books'
         },
         {
+          name: 'coins',
+          title: 'Coins',
+          description: 'Track your coin collection and values',
+          icon: 'fas fa-coins',
+          url: '/coins'
+        },
+        {
           name: 'gardens',
           title: 'Gardens',
           description: 'Manage your garden projects',

@@ -89,6 +89,27 @@ const routes = [
     meta: { requiresAuth: true}
   },
 
+  // ✅ COINS
+  {
+    path: "/coins",
+    name: "CoinList",
+    component: () => import('@/views/coins/CoinList.vue'),
+    meta: { requiresAuth: true}
+  },
+  {
+    path: "/coins/new",
+    name: "CoinCreate",
+    component: () => import('@/views/coins/CoinForm.vue'),
+    meta: { requiresAuth: true}
+  },
+  {
+    path: "/coins/:id/edit",
+    name: "CoinEdit",
+    props: true,
+    component: () => import('@/views/coins/CoinForm.vue'),
+    meta: { requiresAuth: true}
+  },
+
   // ✅ EVENTS
   {
     path: "/events",

@@ -268,6 +268,12 @@ export default {
           icon: "fas fa-book-open"
         },
         {
+          label: "CoinList",
+          url: "/coins",
+          title: "Coins",
+          icon: "fas fa-coins"
+        },
+        {
           label: "EventList",
           url: "/",
           title: "Events", 

@@ -1,0 +1,132 @@
+<template>
+  <main class="coin-page">
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">COLLECTOR'S CABINET</p>
+        <h1><i class="fas fa-coins" aria-hidden="true"></i> Coin Collection</h1>
+        <p class="page-subtitle">Keep your collection, costs, and estimated values together.</p>
+      </div>
+      <BaseButton variant="primary" icon="plus" @click="router.push({ name: 'CoinCreate' })">Add a coin</BaseButton>
+    </header>
+
+    <section class="collection-summary" aria-label="Collection summary">
+      <div class="summary-item"><span class="summary-icon"><i class="fas fa-coins"></i></span><div><strong>{{ coins.length }}</strong><span>Coins collected</span></div></div>
+      <div class="summary-item"><span class="summary-icon summary-icon--green"><i class="fas fa-chart-line"></i></span><div><strong>{{ formatCurrency(coinStore.totalEstimatedValue) }}</strong><span>Estimated collection value</span></div></div>
+    </section>
+
+    <section class="collection-tools" aria-label="Search collection">
+      <label class="search-box">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <input v-model="searchText" type="search" placeholder="Search name, country, year, grade…" aria-label="Search coins">
+      </label>
+      <span class="result-count">{{ filteredCoins.length }} {{ filteredCoins.length === 1 ? 'coin' : 'coins' }}</span>
+    </section>
+
+    <div v-if="isLoading" class="state-panel" role="status"><span class="spinner"></span><p>Loading your collection…</p></div>
+    <div v-else-if="loadError" class="state-panel state-panel--error" role="alert">
+      <i class="fas fa-triangle-exclamation"></i><p>{{ loadError }}</p>
+      <BaseButton variant="secondary" @click="loadCoins">Try again</BaseButton>
+    </div>
+    <div v-else-if="filteredCoins.length" class="coin-grid">
+      <CoinCard v-for="coin in filteredCoins" :key="coin.id" :coin="coin" @edit="editCoin" @delete="confirmDelete" />
+    </div>
+    <div v-else class="state-panel empty-state">
+      <span class="empty-medallion"><i class="fas fa-coins"></i></span>
+      <h2>{{ searchText ? 'No matching coins' : 'Your collection starts here' }}</h2>
+      <p>{{ searchText ? 'Try another name, country, year, or grade.' : 'Add your first coin to start tracking your collection.' }}</p>
+      <BaseButton v-if="!searchText" variant="primary" icon="plus" @click="router.push({ name: 'CoinCreate' })">Add your first coin</BaseButton>
+    </div>
+
+    <ConfirmDialogue ref="confirmDialogue" />
+  </main>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import ConfirmDialogue from '@/components/ConfirmDialogue.vue'
+import CoinCard from '@/components/coins/CoinCard.vue'
+import { useCoinStore } from '@/stores/coins/CoinStore.js'
+
+const router = useRouter()
+const coinStore = useCoinStore()
+const confirmDialogue = ref(null)
+const searchText = ref('')
+const loadError = ref('')
+const coins = computed(() => coinStore.allCoins)
+const isLoading = computed(() => coinStore.isLoading)
+const filteredCoins = computed(() => {
+  const query = searchText.value.trim().toLocaleLowerCase()
+  if (!query) return coins.value
+  return coins.value.filter(coin => [
+    coin.name, coin.country, coin.denomination, coin.year, coin.mint_mark,
+    coin.grade, coin.composition, coin.notes,
+  ].some(value => String(value ?? '').toLocaleLowerCase().includes(query)))
+})
+
+onMounted(loadCoins)
+
+async function loadCoins() {
+  loadError.value = ''
+  try {
+    await coinStore.fetchCoins()
+  } catch {
+    loadError.value = 'We could not load your coin collection. Check your connection and try again.'
+  }
+}
+
+function editCoin(coin) {
+  router.push({ name: 'CoinEdit', params: { id: coin.id } })
+}
+
+async function confirmDelete(coin) {
+  const confirmed = await confirmDialogue.value.show({
+    title: 'Remove coin',
+    message: `Delete “${coin.name}” from your collection? This cannot be undone.`,
+    okButton: 'Delete',
+  })
+  if (confirmed) {
+    try {
+      await coinStore.deleteCoin(coin.id)
+    } catch {
+      loadError.value = 'The coin could not be deleted. Please try again.'
+    }
+  }
+}
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value) || 0)
+}
+</script>
+
+<style scoped>
+.coin-page { max-width: 1200px; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem; }
+.page-heading { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-bottom: 1.5rem; }
+.eyebrow { margin: 0 0 0.35rem; color: #a17421; letter-spacing: 0.14em; font-size: 0.72rem; font-weight: 800; }
+h1 { display: flex; align-items: center; gap: 0.7rem; margin: 0; color: #17233b; font-size: clamp(1.7rem, 4vw, 2.25rem); }
+h1 i { color: #bd8a2c; }
+.page-subtitle { margin: 0.45rem 0 0; color: #64748b; }
+.collection-summary { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
+.summary-item { display: flex; align-items: center; gap: 0.8rem; min-width: 220px; padding: 1rem 1.2rem; border: 1px solid #e5eaf2; border-radius: 0.9rem; background: white; box-shadow: 0 5px 16px rgba(27,39,67,.04); }
+.summary-icon { display: grid; width: 2.6rem; height: 2.6rem; place-items: center; border-radius: 0.75rem; background: #fbf2df; color: #9c701c; }
+.summary-icon--green { background: #e7f5ef; color: #176b55; }
+.summary-item strong, .summary-item span:last-child { display: block; }
+.summary-item strong { color: #1e2b43; font-size: 1.15rem; }
+.summary-item div span { margin-top: 0.15rem; color: #718096; font-size: 0.78rem; }
+.collection-tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 1rem; }
+.search-box { display: flex; align-items: center; gap: 0.65rem; width: min(100%, 440px); padding: 0.7rem 0.85rem; border: 1px solid #dfe5ef; border-radius: 0.7rem; background: white; color: #8390a5; }
+.search-box:focus-within { border-color: #9aaedc; box-shadow: 0 0 0 3px rgba(76,111,184,.12); }
+.search-box input { width: 100%; padding: 0; border: 0; outline: 0; color: #26344d; background: transparent; font: inherit; }
+.result-count { color: #728096; font-size: 0.85rem; white-space: nowrap; }
+.coin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.state-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px; gap: 0.6rem; padding: 2rem; border: 1px dashed #dbe2ed; border-radius: 1rem; background: rgba(255,255,255,.76); text-align: center; color: #66748b; }
+.state-panel p { margin: 0; }
+.state-panel--error { color: #9b3028; }
+.empty-medallion { display: grid; width: 4rem; height: 4rem; place-items: center; border-radius: 50%; background: #fbf2df; color: #a17421; font-size: 1.7rem; }
+.empty-state h2 { margin: 0.5rem 0 0; color: #26344d; }
+.empty-state p { margin: 0 0 0.7rem; }
+.spinner { width: 1.8rem; height: 1.8rem; border: 3px solid #e4e9f2; border-top-color: #9a752d; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) { .page-heading { align-items: flex-start; flex-direction: column; } .collection-tools { align-items: flex-start; flex-direction: column; } .search-box { width: 100%; box-sizing: border-box; } }
+</style>

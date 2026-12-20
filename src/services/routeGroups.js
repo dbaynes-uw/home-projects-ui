@@ -18,6 +18,10 @@ export const ROUTE_GROUPS = {
     label: '📚 Books',
     routes: ['BookList', 'BookCreate', 'BookDetails', 'BookEdit'],
   },
+  coins: {
+    label: '🪙 Coins',
+    routes: ['CoinList', 'CoinCreate', 'CoinEdit'],
+  },
   events: {
     label: '📅 Events',
     routes: [

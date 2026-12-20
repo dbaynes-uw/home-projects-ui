@@ -1,0 +1,129 @@
+<template>
+  <main class="coin-form-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <router-link :to="{ name: 'CoinList' }"><i class="fas fa-coins"></i> Collection</router-link>
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+      <span>{{ isEditing ? 'Edit coin' : 'Add a coin' }}</span>
+    </nav>
+
+    <header class="form-heading">
+      <span class="form-medallion"><i class="fas fa-coins"></i></span>
+      <div>
+        <p class="eyebrow">COLLECTOR'S CABINET</p>
+        <h1>{{ isEditing ? 'Edit coin' : 'Add to your collection' }}</h1>
+        <p>{{ isEditing ? 'Update the details for this piece.' : 'Record the details and value of a new piece.' }}</p>
+      </div>
+    </header>
+
+    <form class="coin-form" @submit.prevent="saveCoin">
+      <fieldset :disabled="isLoading" class="form-fields">
+        <section class="form-section">
+          <h2>Identification</h2>
+          <div class="field-grid">
+            <BaseTextField v-model="form.name" label="Coin name" placeholder="e.g. Morgan Silver Dollar" required />
+            <BaseTextField v-model="form.country" label="Country" placeholder="United States" />
+            <BaseTextField v-model="form.denomination" label="Denomination" placeholder="One dollar" />
+            <BaseTextField v-model="form.year" label="Year" type="number" min="1" max="9999" step="1" />
+            <BaseTextField v-model="form.mint_mark" label="Mint mark" placeholder="e.g. S, D, or none" />
+            <BaseTextField v-model="form.grade" label="Grade" placeholder="e.g. MS-65" />
+            <BaseTextField v-model="form.composition" label="Composition" placeholder="e.g. 90% silver" />
+            <BaseTextField v-model="form.date_acquired" label="Date acquired" type="date" />
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h2>Value and notes</h2>
+          <div class="field-grid">
+            <BaseTextField v-model="form.purchase_price" label="Purchase price (USD)" type="number" min="0" step="0.01" placeholder="0.00" />
+            <BaseTextField v-model="form.estimated_value" label="Estimated value (USD)" type="number" min="0" step="0.01" placeholder="0.00" />
+            <BaseTextField v-model="form.url_to_reference" label="Reference URL" type="url" placeholder="https://…" />
+            <BaseTextarea v-model="form.notes" label="Notes" rows="4" placeholder="Condition, provenance, or other details…" class="notes-field" />
+          </div>
+        </section>
+      </fieldset>
+
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+      <div class="form-actions">
+        <BaseButton type="submit" variant="primary" :disabled="isLoading || !form.name.trim()">
+          <i v-if="isLoading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          {{ isLoading ? 'Saving…' : isEditing ? 'Save changes' : 'Add coin' }}
+        </BaseButton>
+        <BaseButton type="button" variant="secondary" :disabled="isLoading" @click="router.push({ name: 'CoinList' })">Cancel</BaseButton>
+      </div>
+    </form>
+  </main>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseTextField from '@/components/ui/BaseTextField.vue'
+import BaseTextarea from '@/components/ui/BaseTextarea.vue'
+import { useCoinStore } from '@/stores/coins/CoinStore.js'
+
+const props = defineProps({ id: { type: [String, Number], default: null } })
+const router = useRouter()
+const coinStore = useCoinStore()
+const isEditing = computed(() => Boolean(props.id))
+const isLoading = computed(() => coinStore.isLoading)
+const errorMessage = ref('')
+const form = reactive(emptyCoin())
+
+onMounted(async () => {
+  if (!isEditing.value) return
+  errorMessage.value = ''
+  try {
+    const coin = await coinStore.fetchCoin(props.id)
+    Object.assign(form, coin)
+  } catch {
+    errorMessage.value = 'We could not load this coin. Return to your collection and try again.'
+  }
+})
+
+async function saveCoin() {
+  if (!form.name.trim()) {
+    errorMessage.value = 'Please enter a coin name.'
+    return
+  }
+  errorMessage.value = ''
+  const payload = { ...form, name: form.name.trim() }
+  try {
+    if (isEditing.value) await coinStore.updateCoin(payload)
+    else await coinStore.createCoin(payload)
+    router.push({ name: 'CoinList' })
+  } catch (error) {
+    const messages = error.response?.data?.errors
+    errorMessage.value = Array.isArray(messages) ? messages.join(' ') : 'The coin could not be saved. Check the fields and try again.'
+  }
+}
+
+function emptyCoin() {
+  return {
+    name: '', country: '', denomination: '', year: '', mint_mark: '', grade: '',
+    composition: '', purchase_price: '', estimated_value: '', date_acquired: '',
+    notes: '', url_to_reference: '',
+  }
+}
+</script>
+
+<style scoped>
+.coin-form-page { max-width: 920px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 4rem; }
+.breadcrumbs { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.5rem; color: #8190a8; font-size: 0.88rem; }
+.breadcrumbs a { color: #3659a7; text-decoration: none; }
+.breadcrumbs a:hover { text-decoration: underline; }
+.form-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.form-medallion { display: grid; flex: 0 0 3.5rem; width: 3.5rem; height: 3.5rem; place-items: center; border-radius: 1rem; background: linear-gradient(145deg, #f8e7b5, #c89735); color: #60430d; font-size: 1.5rem; }
+.eyebrow { margin: 0 0 0.2rem; color: #a17421; letter-spacing: 0.13em; font-size: 0.7rem; font-weight: 800; }
+.form-heading h1 { margin: 0; color: #17233b; font-size: clamp(1.6rem, 4vw, 2rem); }
+.form-heading p:last-child { margin: 0.3rem 0 0; color: #64748b; }
+.coin-form { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid #e5eaf2; border-radius: 1rem; background: white; box-shadow: 0 10px 32px rgba(27,39,67,.06); }
+.form-fields { margin: 0; padding: 0; border: 0; }
+.form-section + .form-section { margin-top: 1.7rem; padding-top: 1.5rem; border-top: 1px solid #edf0f5; }
+.form-section h2 { margin: 0 0 1rem; color: #27344d; font-size: 1.05rem; }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; }
+.notes-field { grid-column: 1 / -1; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+.form-error { margin: 1rem 0 0; padding: 0.75rem 1rem; border-radius: 0.6rem; background: #fff1f0; color: #9b3028; }
+@media (max-width: 620px) { .field-grid { grid-template-columns: 1fr; } .notes-field { grid-column: auto; } }
+</style>
