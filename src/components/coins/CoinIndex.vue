@@ -12,8 +12,17 @@
           <th class="actions-heading">Actions</th>
         </tr>
       </thead>
-      <tbody>
-        <tr v-for="coin in sortedCoins" :key="coin.id">
+      <tbody v-for="group in groupedCoins" :key="group.key">
+        <tr class="group-row">
+          <th colspan="10" scope="rowgroup">
+            <button type="button" class="group-toggle" :aria-expanded="expandedGroups.has(group.key)" @click="$emit('toggle-group', group.key)">
+              <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
+              <span>{{ group.name }}</span>
+              <span class="group-count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
+            </button>
+          </th>
+        </tr>
+        <tr v-for="coin in expandedGroups.has(group.key) ? group.coins : []" :key="coin.id">
           <td class="name-cell">
             <span class="coin-name">{{ coin.name }}</span>
             <span v-if="coin.country" class="coin-country">{{ coin.country }}</span>
@@ -35,9 +44,9 @@
             </button>
           </td>
         </tr>
-        <tr v-if="sortedCoins.length === 0">
-          <td colspan="10" class="empty-cell">No coins found.</td>
-        </tr>
+      </tbody>
+      <tbody v-if="sortedCoins.length === 0">
+        <tr><td colspan="10" class="empty-cell">No coins found.</td></tr>
       </tbody>
     </table>
   </div>
@@ -45,12 +54,14 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { groupCoinsByCollection } from '@/utils/coinGroups.js'
 
 const props = defineProps({
   coins: { type: Array, default: () => [] },
+  expandedGroups: { type: Set, default: () => new Set() },
 })
 
-defineEmits(['edit', 'delete'])
+defineEmits(['edit', 'delete', 'toggle-group'])
 
 const columns = [
   { key: 'name', label: 'Coin' },
@@ -80,6 +91,7 @@ const sortedCoins = computed(() => [...props.coins].sort((a, b) => {
   }
   return sortDirection.value === 'asc' ? comparison : -comparison
 }))
+const groupedCoins = computed(() => groupCoinsByCollection(sortedCoins.value))
 
 function sortBy(field) {
   if (sortField.value === field) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
@@ -120,6 +132,12 @@ function formatDate(value) {
 .coin-table th { padding: 0.85rem 0.75rem; background: #f5f7fb; color: #53617a; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
 .coin-table td { padding: 0.85rem 0.75rem; border-top: 1px solid #edf0f5; color: #35425a; font-size: 0.86rem; }
 .coin-table tbody tr:hover { background: #fbfcff; }
+.coin-table .group-row th { padding: 0; background: #eef2f8; color: #27344d; font-size: 0.88rem; text-align: left; }
+.group-toggle { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.75rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.group-toggle:hover { color: #3659a7; }
+.group-toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: -3px; }
+.group-toggle i { width: 1rem; font-size: 0.75rem; }
+.group-count { margin-left: auto; color: #78859a; font-size: 0.76rem; font-weight: 500; }
 .sort-button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .sort-button:focus-visible, .action-button:focus-visible { outline: 2px solid #5575bb; outline-offset: 3px; }
 .sort-icon { color: #9aa5b6; }

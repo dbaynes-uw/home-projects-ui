@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { getCoinCollectionNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
+
+test('groups coins by named collection without losing individual coins', () => {
+  const coins = [
+    { id: 1, name: 'Wheat penny', collection_name: 'Wheat Pennies' },
+    { id: 2, name: 'Lincoln cent', collection_name: 'Wheat Pennies' },
+    { id: 3, name: 'Buffalo nickel', collection_name: 'Nickels' },
+  ]
+
+  const groups = groupCoinsByCollection(coins)
+
+  assert.deepEqual(groups.map(group => group.name), ['Nickels', 'Wheat Pennies'])
+  assert.deepEqual(groups[1].coins.map(coin => coin.id), [1, 2])
+  assert.equal(coins.length, 3)
+})
+
+test('normalizes group-name whitespace and case and puts ungrouped coins last', () => {
+  const groups = groupCoinsByCollection([
+    { id: 1, collection_name: '  wheat pennies ' },
+    { id: 2, collection_name: 'WHEAT PENNIES' },
+    { id: 3, collection_name: '   ' },
+  ])
+
+  assert.deepEqual(groups.map(group => group.name), ['wheat pennies', 'Ungrouped'])
+  assert.deepEqual(groups[0].coins.map(coin => coin.id), [1, 2])
+  assert.deepEqual(groups[1].coins.map(coin => coin.id), [3])
+})
+
+test('returns no groups for an empty collection', () => {
+  assert.deepEqual(groupCoinsByCollection([]), [])
+})
+
+test('provides unique collection dropdown options, ignoring case and whitespace', () => {
+  assert.deepEqual(getCoinCollectionNames([
+    { collection_name: ' Wheat Pennies ' },
+    { collection_name: 'wheat pennies' },
+    { collection_name: 'Liberty Nickels' },
+    { collection_name: '' },
+    { collection_name: null },
+  ]), ['Liberty Nickels', 'Wheat Pennies'])
+})
+
+test('expands and collapses groups independently without mutating previous state', () => {
+  const initial = new Set()
+  const first = toggleCoinGroup(initial, 'named:wheat pennies')
+  const both = toggleCoinGroup(first, 'ungrouped')
+  const last = toggleCoinGroup(both, 'named:wheat pennies')
+
+  assert.equal(initial.size, 0)
+  assert.deepEqual([...first], ['named:wheat pennies'])
+  assert.deepEqual([...both], ['named:wheat pennies', 'ungrouped'])
+  assert.deepEqual([...last], ['ungrouped'])
+})
+
+test('keeps a collection named ungrouped separate from unassigned coins', () => {
+  const groups = groupCoinsByCollection([
+    { id: 1, collection_name: 'ungrouped' },
+    { id: 2, collection_name: null },
+  ])
+  assert.equal(new Set(groups.map(group => group.key)).size, 2)
+  assert.deepEqual(groups.map(group => group.coins[0].id), [1, 2])
+})

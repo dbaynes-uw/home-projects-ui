@@ -1,0 +1,46 @@
+export function groupCoinsByCollection(coins = []) {
+  const groups = new Map()
+  const ungrouped = []
+
+  for (const coin of coins) {
+    const collectionName = String(coin.collection_name ?? '').trim()
+    if (!collectionName) {
+      ungrouped.push(coin)
+      continue
+    }
+
+    const key = `named:${collectionName.toLocaleLowerCase()}`
+    if (!groups.has(key)) groups.set(key, { key, name: collectionName, coins: [] })
+    groups.get(key).coins.push(coin)
+  }
+
+  const namedGroups = [...groups.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  )
+
+  if (ungrouped.length) {
+    namedGroups.push({ key: 'ungrouped', name: 'Ungrouped', coins: ungrouped })
+  }
+
+  return namedGroups
+}
+
+export function toggleCoinGroup(expandedGroups, key) {
+  const next = new Set(expandedGroups)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  return next
+}
+
+export function getCoinCollectionNames(coins = []) {
+  const namesByKey = new Map()
+  for (const coin of coins) {
+    const name = String(coin.collection_name ?? '').trim()
+    if (!name) continue
+    const key = name.toLocaleLowerCase()
+    if (!namesByKey.has(key)) namesByKey.set(key, name)
+  }
+  return [...namesByKey.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  )
+}

@@ -21,6 +21,21 @@
           <h2>Identification</h2>
           <div class="field-grid">
             <BaseTextField v-model="form.name" label="Coin name" placeholder="e.g. Morgan Silver Dollar" required />
+            <BaseSelect
+              :model-value="collectionChoice"
+              :items="collectionOptions"
+              label="Collection / Group"
+              hint="Choose an existing collection or create a new one."
+              @update:model-value="handleCollectionChoice"
+            />
+            <BaseTextField
+              v-if="collectionChoice === NEW_COLLECTION"
+              v-model="form.collection_name"
+              label="New collection name"
+              placeholder="e.g. Wheat Pennies"
+              maxlength="100"
+              required
+            />
             <BaseTextField v-model="form.country" label="Country" placeholder="United States" />
             <BaseTextField v-model="form.denomination" label="Denomination" placeholder="One dollar" />
             <BaseTextField v-model="form.year" label="Year" type="number" min="1" max="9999" step="1" />
@@ -59,8 +74,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseTextField from '@/components/ui/BaseTextField.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
+import { getCoinCollectionNames } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -70,23 +87,52 @@ const isEditing = computed(() => Boolean(props.id))
 const isLoading = computed(() => coinStore.isLoading)
 const errorMessage = ref('')
 const form = reactive(emptyCoin())
+const NEW_COLLECTION = '__create_new_collection__'
+const collectionChoice = ref('')
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
 const collectionRoute = computed(() => ({ name: 'Coins', query: { view: returnView } }))
+const collectionOptions = computed(() => [
+  { value: '', title: 'No collection' },
+  ...getCoinCollectionNames(coinStore.allCoins).map(name => ({ value: name, title: name })),
+  { value: NEW_COLLECTION, title: 'Create a new collection…' },
+])
 
 onMounted(async () => {
-  if (!isEditing.value) return
   errorMessage.value = ''
   try {
-    const coin = await coinStore.fetchCoin(props.id)
-    Object.assign(form, coin)
+    if (!coinStore.allCoins.length) await coinStore.fetchCoins()
+    if (isEditing.value) {
+      const coin = await coinStore.fetchCoin(props.id)
+      Object.assign(form, coin)
+      const currentCollection = String(coin.collection_name || '').trim()
+      collectionChoice.value = collectionOptions.value.find(option =>
+        option.value && option.value !== NEW_COLLECTION &&
+        option.value.toLocaleLowerCase() === currentCollection.toLocaleLowerCase()
+      )?.value || currentCollection
+    }
   } catch {
-    errorMessage.value = 'We could not load this coin. Return to your collection and try again.'
+    errorMessage.value = isEditing.value
+      ? 'We could not load this coin. Return to your collection and try again.'
+      : 'We could not load your existing collections. You can still create a new collection.'
   }
 })
+
+function handleCollectionChoice(choice) {
+  collectionChoice.value = choice || ''
+  if (collectionChoice.value !== NEW_COLLECTION) {
+    form.collection_name = collectionChoice.value
+  } else {
+    form.collection_name = ''
+  }
+}
 
 async function saveCoin() {
   if (!form.name.trim()) {
     errorMessage.value = 'Please enter a coin name.'
+    return
+  }
+  if (collectionChoice.value === NEW_COLLECTION && !form.collection_name.trim()) {
+    errorMessage.value = 'Please enter a name for the new collection, or choose No collection.'
     return
   }
   errorMessage.value = ''
@@ -103,7 +149,7 @@ async function saveCoin() {
 
 function emptyCoin() {
   return {
-    name: '', country: '', denomination: '', year: '', mint_mark: '', grade: '',
+    name: '', collection_name: '', country: '', denomination: '', year: '', mint_mark: '', grade: '',
     composition: '', purchase_price: '', estimated_value: '', date_acquired: '',
     notes: '', url_to_reference: '',
   }
