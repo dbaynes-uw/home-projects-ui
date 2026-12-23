@@ -45,8 +45,12 @@
       <br />
       <!-- Sleep Marker Data -->
       <div v-if="props.oob.sleep_marker" class="sleep-section">
-        <!--a @click.stop="handleSleepMarkerClick"-->
-        <h3 style="text-align: left">Sleep Marker Information:</h3>
+        <h3 class="sleep-heading">
+          <button v-if="props.oob.sleep_marker.id != null" type="button" class="sleep-marker-link" @click.stop="openSleepMarker" @dblclick.stop>
+            Sleep Marker Information <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+          </button>
+          <span v-else>Sleep Marker Information</span>
+        </h3>
         <br />
         <div class="field-group inline-field">
           <label class="field-label">
@@ -126,28 +130,22 @@
     </div>
   </div>
 
-  <!-- ✅ SLEEP MARKER MODAL -->
-  <Transition name="modal-fade">
-    <div v-if="showSleepMarkerModal" class="modal-overlay" @click="closeSleepMarkerModal">
-      <div class="modal-container" @click.stop>
-        <button class="modal-close-btn" @click="closeSleepMarkerModal">
-          <i class="fas fa-times"></i>
-        </button>
-        <SleepMarkerCard
-          v-if="props.oob.sleep_marker"
-          :sleepMarker="props.oob.sleep_marker"
-          @edit="closeSleepMarkerModal"
-          @delete="closeSleepMarkerModal"
-        />
-      </div>
+  <BaseModal v-model="showSleepMarkerModal" title="Sleep Marker Details" size="large" @close="closeSleepMarkerModal">
+    <p v-if="sleepMarkerLoading" role="status">Loading sleep entry…</p>
+    <div v-else-if="sleepMarkerError" role="alert">
+      <p>{{ sleepMarkerError }}</p>
+      <button type="button" class="btn btn-primary btn-sm" @click="loadSleepMarker">Try again</button>
     </div>
-  </Transition>
+    <SleepMarkerCard v-else-if="linkedSleepMarker" :sleepMarker="linkedSleepMarker" viewMode="detail" />
+  </BaseModal>
 </template>
 
 <script setup>
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
+import BaseModal from "@/components/ui/BaseModal.vue";
 import SleepMarkerCard from "@/components/health/sleepMarkers/SleepMarkerCard.vue";
+import { useSleepMarkerStore } from "@/stores/health/SleepMarkerStore";
 
 // ✅ PROPS
 const props = defineProps({
@@ -162,9 +160,14 @@ const emit = defineEmits(["edit", "delete"]);
 
 // ✅ ROUTER
 const router = useRouter();
+const sleepMarkerStore = useSleepMarkerStore();
 
 // ✅ MODAL STATE
 const showSleepMarkerModal = ref(false);
+const linkedSleepMarker = ref(null);
+const sleepMarkerLoading = ref(false);
+const sleepMarkerError = ref("");
+let sleepRequest = 0;
 
 // ✅ COMPUTED
 const formattedDate = computed(() => {
@@ -186,7 +189,7 @@ const formattedDate = computed(() => {
 });
 
 const formattedSleepDate = computed(() => {
-  if (!props.oob.sleep_marker.sleep_date) return "Sleep Date Not Present";
+  if (!props.oob.sleep_marker?.sleep_date) return "Sleep Date Not Present";
 
   try {
     // Parse the date string manually to avoid timezone issues
@@ -250,8 +253,34 @@ const handleDoubleClick = () => {
   handleEdit();
 };
 
+const openSleepMarker = () => {
+  showSleepMarkerModal.value = true;
+  loadSleepMarker();
+};
+
+const loadSleepMarker = async () => {
+  const request = ++sleepRequest;
+  const id = props.oob.sleep_marker?.id;
+  linkedSleepMarker.value = null;
+  sleepMarkerError.value = "";
+  sleepMarkerLoading.value = true;
+  try {
+    if (id == null) throw new Error("Missing sleep marker ID");
+    const marker = await sleepMarkerStore.fetchSleepMarker(id);
+    if (request === sleepRequest) linkedSleepMarker.value = marker;
+  } catch {
+    if (request === sleepRequest) sleepMarkerError.value = "Unable to load the sleep entry. Please try again.";
+  } finally {
+    if (request === sleepRequest) sleepMarkerLoading.value = false;
+  }
+};
+
 const closeSleepMarkerModal = () => {
+  sleepRequest++;
   showSleepMarkerModal.value = false;
+  linkedSleepMarker.value = null;
+  sleepMarkerError.value = "";
+  sleepMarkerLoading.value = false;
 };
 </script>
 
@@ -302,6 +331,12 @@ const closeSleepMarkerModal = () => {
   margin-top: 1rem;
   border-top: 1px solid #e5e7eb;
 }
+
+.sleep-heading { margin: 0; text-align: left; }
+.sleep-marker-link { padding: 0; border: 0; background: transparent; color: #2563eb; font: inherit; text-align: left; cursor: pointer; }
+.sleep-marker-link:hover { color: #1d4ed8; text-decoration: underline; }
+.sleep-marker-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.sleep-marker-link i { margin-left: 0.25rem; font-size: 0.75em; }
 
 /* Inline field groups (label and value on same line) */
 .inline-field {

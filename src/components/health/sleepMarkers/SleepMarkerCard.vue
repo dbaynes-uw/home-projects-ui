@@ -71,16 +71,6 @@
           <i class="fas fa-star stat-icon"></i>
           <span class="stat-value">{{ sleepMarker.interruptions }}</span>
           <span class="stat-label">Get Ups</span>
-        </div>         
-        <div class="stat-item">
-          <i class="fas fa-star stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.interruptions_score }}</span>
-          <span class="stat-label">Interruptions Score</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-eye stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.interruptions_score_explained }}</span>
-          <span class="stat-label">Interruptions Score Explained</span>
         </div>
         <div class="time-item">
           <i class="fas fa-clock"></i>
@@ -92,58 +82,10 @@
           <span class="time-label">Time Asleep</span>
           <span class="time-value">{{ sleepMarker.time_asleep }}</span>
         </div>
-        <div class="stat-item">
-          <i class="fas fa-eye stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.from_heart_beats_per_minute }}</span>
-          <span class="stat-label">From Heart Beats Per Minute</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-eye stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.to_heart_beats_per_minute }}</span>
-          <span class="stat-label">To Heart Beats Per Minute</span>
-        </div>                      
-        <div class="stat-item">
-          <i class="fas fa-eye stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.from_breaths_per_minute }}</span>
-          <span class="stat-label">From Breaths Per Minute</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-eye stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.to_breaths_per_minute }}</span>
-          <span class="stat-label">To Breaths Per Minute</span>
-        </div> 
-      </div>
-      <!-- Fasting Glucose Banner Removed-->
-      <!-- Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-item">
-          <i class="fas fa-brain stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.awake }}</span>
-          <span class="stat-label">Awake Sleep</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-brain stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.rem }}</span>
-          <span class="stat-label">REM Sleep</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-brain stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.core }}</span>
-          <span class="stat-label">Core Sleep</span>
-        </div>
-        <div class="stat-item">
-          <i class="fas fa-brain stat-icon"></i>
-          <span class="stat-value">{{ sleepMarker.deep }}</span>
-          <span class="stat-label">Deep Sleep</span>
-        </div>        
-      </div>
-
-      <!-- Fasting Weight Banner -->
-      <div class="weight-content">
-        <i class="fas fa-weight"></i>
-        <div class="weight-info">
-          <span class="weight-label">Morning Fasting Weight</span>
-          <span v-if="sleepMarker.fasting_weight" class="weight-value">{{ formattedWeight }} lbs</span>
+        <div class="time-item">
+          <i class="fas fa-eye"></i>
+          <span class="time-label">Time Awake</span>
+          <span class="time-value">{{ sleepMarker.awake }}</span>
         </div>
       </div>
 
@@ -326,13 +268,6 @@ const oobDurationLabel = computed(() => {
   return durations[props.sleepMarker.oob_duration] || props.sleepMarker.oob_duration;
 });
 
-const formattedWeight = computed(() => {
-  if (!props.sleepMarker.fasting_weight) return '';
-  const lbs = Math.floor(props.sleepMarker.fasting_weight);
-  const oz = Math.round((props.sleepMarker.fasting_weight - lbs) * 16);
-  if (oz === 0) return `${lbs} lbs`;
-  return `${lbs} lbs ${oz} oz`;
-});
 </script>
 
 <style scoped>
