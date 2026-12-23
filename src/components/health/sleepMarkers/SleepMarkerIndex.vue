@@ -15,9 +15,9 @@
       <div class="filter-controls">
         <select v-model="qualityFilter" class="filter-select">
           <option value="">All Quality Levels</option>
-          <option value="high">High Quality (8-10)</option>
-          <option value="medium">Medium Quality (5-7)</option>
-          <option value="low">Low Quality (1-4)</option>
+          <option value="Excellent">Excellent</option>
+          <option value="Good">Good</option>
+          <option value="Insufficient">Insufficient</option>
         </select>
 
         <select v-model="sortBy" class="filter-select">
@@ -137,7 +137,7 @@
             @click="openModal(sleepMarker)"
           >
             <td class="date-cell">{{ formatDate(sleepMarker.sleep_date) }}</td>
-            <td v-if="visibleColumns.sleepScore">{{ sleepMarker.sleep_score }}</td>
+            <td v-if="visibleColumns.sleepScore" :title="sleepMarker.sleep_score_explained || ''">{{ sleepMarker.sleep_score_rating || (sleepMarker.sleep_score ?? '—') }}</td>
             <td v-if="visibleColumns.inBed">{{ sleepMarker.time_in_bed }}</td>
             <td v-if="visibleColumns.asleep">{{ sleepMarker.time_asleep }}</td>
             <td v-if="visibleColumns.awake">{{ sleepMarker.awake }}</td>
@@ -395,13 +395,7 @@ const filteredMarkers = computed(() => {
 
   // Apply quality filter
   if (qualityFilter.value) {
-    filtered = filtered.filter(m => {
-      const quality = parseInt(m.sleep_quality);
-      if (qualityFilter.value === 'high') return quality >= 8;
-      if (qualityFilter.value === 'medium') return quality >= 5 && quality <= 7;
-      if (qualityFilter.value === 'low') return quality <= 4;
-      return true;
-    });
+    filtered = filtered.filter(m => m.sleep_score_rating === qualityFilter.value);
   }
 
   // Apply sorting
@@ -413,9 +407,11 @@ const filteredMarkers = computed(() => {
       case 'date-asc':
         return new Date(a.sleep_date) - new Date(b.sleep_date);
       case 'sleepScore-desc':
-        return new Date(b.sleep_score) - new Date(a.sleep_score);
+      case 'quality-desc':
+        return scoreRank(b) - scoreRank(a);
       case 'sleepScore-asc':
-        return new Date(a.sleep_score) - new Date(b.sleep_score);        
+      case 'quality-asc':
+        return scoreRank(a) - scoreRank(b);
       case 'oob-desc':
         return new Date(b.had_oob) - new Date(a.had_oob);
       case 'oob-asc':
@@ -488,6 +484,10 @@ function setSortBy(column) {
   } else {
     sortBy.value = `${column}-desc`;
   }
+}
+
+function scoreRank(marker) {
+  return { Insufficient: 1, Good: 2, Excellent: 3 }[marker.sleep_score_rating] ?? 0;
 }
 
 // ✅ FORMATTING HELPERS

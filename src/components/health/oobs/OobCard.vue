@@ -61,7 +61,12 @@
             <i class="fas fa-star"></i>
             Sleep Score:
           </label>
-          <span class="field-value">{{ props.oob.sleep_marker.sleep_score }}</span>
+          <span class="field-value">{{ props.oob.sleep_marker.sleep_score_rating || (props.oob.sleep_marker.sleep_score ?? '—') }}</span>
+        </div>
+
+        <div v-if="props.oob.sleep_marker.sleep_score_explained" class="field-group inline-field">
+          <label class="field-label">Score explanation:</label>
+          <span class="field-value">{{ props.oob.sleep_marker.sleep_score_explained }}</span>
         </div>
 
         <div class="field-group inline-field">
@@ -72,29 +77,6 @@
           <span class="field-value">{{ props.oob.sleep_marker.formatted_awake }}</span>
         </div>
 
-        <div class="field-group inline-field">
-          <label class="field-label">
-            <i class="fas fa-brain"></i>
-            REM Sleep:
-          </label>
-          <span class="field-value">{{ props.oob.sleep_marker.formatted_rem }}</span>
-        </div>
-
-        <div class="field-group inline-field">
-          <label class="field-label">
-            <i class="fas fa-circle"></i>
-            Core Sleep:
-          </label>
-          <span class="field-value">{{ props.oob.sleep_marker.formatted_core }}</span>
-        </div>
-
-        <div class="field-group inline-field">
-          <label class="field-label">
-            <i class="fas fa-water"></i>
-            Deep Sleep:
-          </label>
-          <span class="field-value">{{ props.oob.sleep_marker.formatted_deep }}</span>
-        </div>
       </div>
       <br />
       <div

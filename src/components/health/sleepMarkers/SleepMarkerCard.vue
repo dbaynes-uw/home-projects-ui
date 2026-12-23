@@ -24,6 +24,14 @@
     <div class="card-body">
       <!-- Sleep Times -->
       <div class="time-row">
+        <div v-if="sleepMarker.actual_bedtime" class="time-item">
+          <span class="time-label">Actual Bed Time</span>
+          <span class="time-value">{{ sleepMarker.actual_bedtime }}</span>
+        </div>
+        <div v-if="sleepMarker.scheduled_waketime" class="time-item">
+          <span class="time-label">Wake Up Time</span>
+          <span class="time-value">{{ sleepMarker.scheduled_waketime }}</span>
+        </div>
         <!--viewMode === 'detail' && -->
         <div v-if="sleepMarker.sleep_score" class="time-item">
           <i class="fas fa-bed"></i>
@@ -32,9 +40,13 @@
         </div>
         <div v-if="sleepMarker.sleep_score_rating" class="time-item">
           <i class="fas fa-bed"></i>
-          <span class="time-label">Sleep Score Rating</span>
+          <span class="time-label">Sleep Score</span>
           <span class="time-value">{{ sleepMarker.sleep_score_rating }}</span>
-        </div>        
+        </div>
+        <div v-if="sleepMarker.sleep_score_explained" class="time-item">
+          <span class="time-label">Score explanation</span>
+          <span class="time-value">{{ sleepMarker.sleep_score_explained }}</span>
+        </div>
         <div v-if="sleepMarker.duration_score" class="time-item">
           <i class="fas fa-bed"></i>
           <span class="time-label">Duration Score</span>

@@ -64,19 +64,15 @@ function hoursMinutesToMinutes(hoursMinutesString) {
 
 // ✅ NEW: Prepare data for API (convert back to minutes)
 function prepareForApi(markerData) {
-  return {
-    ...markerData,
-    deep: hoursMinutesToMinutes(markerData.deep),
-    rem: hoursMinutesToMinutes(markerData.rem),
-    core: hoursMinutesToMinutes(markerData.core),
-    awake: hoursMinutesToMinutes(markerData.awake),
-    time_in_bed: hoursMinutesToMinutes(markerData.time_in_bed),
-    time_awake: hoursMinutesToMinutes(markerData.time_awake),
-    time_asleep: hoursMinutesToMinutes(markerData.time_asleep),
-    scheduled_bedtime: markerData.scheduled_bedtime,
-    scheduled_waketime: markerData.scheduled_waketime,
-    actual_bedtime: markerData.actual_bedtime,
-  };
+  const result = { ...markerData };
+  for (const field of ['deep', 'rem', 'core', 'awake', 'time_in_bed', 'time_awake', 'time_asleep']) {
+    if (Object.hasOwn(markerData, field) && markerData[field] != null) {
+      result[field] = typeof markerData[field] === 'number'
+        ? markerData[field]
+        : hoursMinutesToMinutes(markerData[field]);
+    }
+  }
+  return result;
 }
 
 function normalizeDate(dateString) {
@@ -188,12 +184,11 @@ export const useSleepMarkerStore = defineStore('sleepMarker', {
     },
 
     averageSleepScore: (state) => {
-      if (!state.sleepMarkers.length) return '0.0';
-      const total = state.sleepMarkers.reduce((sum, m) => 
-        sum + (parseFloat(m.sleep_score) || 0), 0
-      
-      );
-      return (total / state.sleepMarkers.length).toFixed(1);
+      const scores = state.sleepMarkers.map(m => m.sleep_score)
+        .filter(value => value != null && value !== '' && Number.isFinite(Number(value)))
+        .map(Number);
+      if (!scores.length) return '—';
+      return (scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(1);
     },
     
     averageAwakeSleep: (state) => {

@@ -56,7 +56,7 @@
             <i class="fas fa-star"></i>
           </div>
           <div class="stat-value">{{ averageSleepScore }}</div>
-          <div class="stat-label">Avg Sleep Score</div>
+          <div class="stat-label">Avg Legacy Numeric Score</div>
         </div>
         <div class="stat-card stat-card-info">
           <div class="stat-icon">
