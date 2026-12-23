@@ -82,21 +82,6 @@
               Interruptions
               <i v-if="sortBy.startsWith('interruptions')" :class="sortBy.includes('desc') ? 'fas fa-sort-down' : 'fas fa-sort-up'"></i>
             </th>            
-            <th v-if="visibleColumns.rem" @click="setSortBy('rem')" class="sortable">
-              <i class="fa-solid fa-brain"></i>
-              REM
-              <i v-if="sortBy.startsWith('rem')" :class="sortBy.includes('desc') ? 'fas fa-sort-down' : 'fas fa-sort-up'"></i>
-            </th>
-            <th v-if="visibleColumns.core" @click="setSortBy('core')" class="sortable">
-              <i class="fa-solid fa-circle"></i>
-              Core
-              <i v-if="sortBy.startsWith('core')" :class="sortBy.includes('desc') ? 'fas fa-sort-down' : 'fas fa-sort-up'"></i>
-            </th>
-            <th v-if="visibleColumns.deep" @click="setSortBy('deep')" class="sortable">
-              <i class="fa-solid fa-water"></i>
-              Deep
-              <i v-if="sortBy.startsWith('deep')" :class="sortBy.includes('desc') ? 'fas fa-sort-down' : 'fas fa-sort-up'"></i>
-            </th>
             <th v-if="visibleColumns.fromBpm" @click="setSortBy('from-bpm')" class="sortable">
               <i class="fa-solid fa-heart"></i>
               BPM↓
@@ -122,10 +107,6 @@
               OOB
               <i v-if="sortBy.startsWith('oob')" :class="sortBy.includes('desc') ? 'fas fa-sort-down' : 'fas fa-sort-up'"></i>
             </th>
-            <th v-if="visibleColumns.glucose" class="sortable">
-              <i class="fas fa-tint"></i>
-              Glucose
-            </th>
             <th class="actions-column">Actions</th>
           </tr>
         </thead>
@@ -142,9 +123,6 @@
             <td v-if="visibleColumns.asleep">{{ sleepMarker.time_asleep }}</td>
             <td v-if="visibleColumns.awake">{{ sleepMarker.awake }}</td>
             <td v-if="visibleColumns.interruptions">{{ sleepMarker.interruptions }}</td>
-            <td v-if="visibleColumns.rem">{{ sleepMarker.rem }}</td>
-            <td v-if="visibleColumns.core">{{ sleepMarker.core }}</td>
-            <td v-if="visibleColumns.deep">{{ sleepMarker.deep }}</td>
             <td v-if="visibleColumns.fromBpm">{{ sleepMarker.from_heart_beats_per_minute }}</td>
             <td v-if="visibleColumns.toBpm">{{ sleepMarker.to_heart_beats_per_minute }}</td>
             <td v-if="visibleColumns.fromBreaths">{{ sleepMarker.from_breaths_per_minute }}</td>
@@ -153,20 +131,6 @@
               <i v-if="sleepMarker.had_oob" class="fas fa-ghost oob-icon" title="Had OOB"></i>
               <span v-else class="text-muted">-</span>
             </td>
-            <td v-if="visibleColumns.glucose" class="glucose-cell">
-              <template v-if="glucoseForDate(sleepMarker.sleep_date).length">
-                <span
-                  v-for="r in glucoseForDate(sleepMarker.sleep_date)"
-                  :key="r.id"
-                  :class="['glucose-badge', glucoseCellClass([r])]"
-                  :title="r.reading_type || 'Reading'"
-                >
-                  {{ r.reading || r.glucose_value }}
-                </span>
-              </template>
-              <span v-else class="text-muted">-</span>
-            </td>
-
             <td class="actions-cell" @click.stop>
               <button
                 class="action-btn edit-btn"
@@ -270,18 +234,6 @@ const props = defineProps({
   }
 });
 
-function glucoseForDate(date) {
-  return props.glucoseByDate[date] || [];
-}
-
-function glucoseCellClass(readings) {
-  if (!readings.length) return '';
-  const v = parseFloat(readings[0].reading || readings[0].glucose_value);
-  if (v < 100) return 'glucose-good';
-  if (v <= 125) return 'glucose-warning';
-  return 'glucose-high';
-}
-
 const emit = defineEmits(['edit', 'delete']);
 
 // ✅ MODAL STATE
@@ -301,15 +253,11 @@ const visibleColumns = ref({
   asleep: true,
   awake: true,
   interruptions: true,
-  rem: true,
-  core: true,
-  deep: true,
   fromBpm: false,
   toBpm: false,
   fromBreaths: false,
   toBreaths: false,
-  oob: true,
-  glucose: true
+  oob: true
 });
 
 // ✅ Load column preferences from localStorage
@@ -343,15 +291,11 @@ function getColumnLabel(col) {
     asleep: 'Asleep',
     awake: 'Awake',
     interruptions: 'Interruptions',
-    rem: 'REM',
-    core: 'Core',
-    deep: 'Deep',
     fromBpm: 'BPM From',
     toBpm: 'BPM To',
     fromBreaths: 'Breaths From',
     toBreaths: 'Breaths To',
-    oob: 'OOB',
-    glucose: 'Glucose'
+    oob: 'OOB'
   };
   return labels[col] || col;
 }
@@ -432,18 +376,6 @@ const filteredMarkers = computed(() => {
         return (parseTime(b.interruptions) || 0) - (parseTime(a.interruptions) || 0);
       case 'interruptions-asc':
         return (parseTime(a.interruptions) || 0) - (parseTime(b.interruptions) || 0);
-      case 'rem-desc':
-        return parseTime(b.rem) - parseTime(a.rem);
-      case 'rem-asc':
-        return parseTime(a.rem) - parseTime(b.rem);
-      case 'core-desc':
-        return parseTime(b.core) - parseTime(a.core);
-      case 'core-asc':
-        return parseTime(a.core) - parseTime(b.core);
-      case 'deep-desc':
-        return parseTime(b.deep) - parseTime(a.deep);
-      case 'deep-asc':
-        return parseTime(a.deep) - parseTime(b.deep);       
       case 'from-bpm-desc':
         return (parseInt(b.from_heart_beats_per_minute) || 0) - (parseFloat(a.from_heart_beats_per_minute) || 0);
       case 'from-bpm-asc':
