@@ -85,13 +85,16 @@
             <!-- Actions Column -->
             <td class="col-actions">
               <div class="action-buttons">
-                <button
-                  @click.stop="handleView(oob)"
+                <router-link
+                  :to="{ name: 'OobDetails', params: { id: oob.id } }"
+                  @click.stop
+                  @dblclick.stop
                   class="btn btn-info btn-sm"
                   title="View OOB Details"
+                  aria-label="View OOB details"
                 >
-                  <i class="fas fa-eye"></i>
-                </button>
+                  <i class="fas fa-eye" aria-hidden="true"></i>
+                </router-link>
                 <button
                   @click.stop="handleEdit(oob)"
                   class="btn btn-primary btn-sm"

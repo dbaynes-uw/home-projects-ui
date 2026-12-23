@@ -55,7 +55,7 @@
             :key="oob.id" 
             :oob="oob" 
             class="detail-card" 
-            @dblclick="editOob"
+            @delete="deleteOob"
           />
         </div>
       </div>
@@ -86,7 +86,7 @@ const oobId = computed(() => parseInt(route.params.id));
 
 // ✅ METHODS
 const goBack = () => {
-  this.$router.push({ name: 'Oobs' });
+  router.push({ name: 'Oobs' });
 };
 
 const editOob = () => {
@@ -94,7 +94,7 @@ const editOob = () => {
     return;
   }
   
-  this.$router.push({ name: 'OobEdit', params: { id: oob.value.id } });
+  router.push({ name: 'OobEdit', params: { id: oob.value.id } });
 };
 
 const deleteOob = async () => {
