@@ -185,7 +185,7 @@ import ConfirmDialogue from "@/components/ConfirmDialogue.vue";
 const oobStore = useOobStore();
 
 // ✅ STATE
-const showIndexView = ref(false);
+const showIndexView = ref(true);
 const showOobChart = ref(false);
 const showDialog = ref(false);
 const selectedOob = ref(null);
