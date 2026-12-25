@@ -44,3 +44,16 @@ export function getCoinCollectionNames(coins = []) {
     a.localeCompare(b, undefined, { sensitivity: 'base' })
   )
 }
+
+export function getCoinNames(coins = []) {
+  const namesByKey = new Map()
+  for (const coin of coins) {
+    const name = String(coin.name ?? '').trim()
+    if (!name) continue
+    const key = name.toLocaleLowerCase()
+    if (!namesByKey.has(key)) namesByKey.set(key, name)
+  }
+  return [...namesByKey.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  )
+}

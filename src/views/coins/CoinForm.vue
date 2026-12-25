@@ -20,7 +20,26 @@
         <section class="form-section">
           <h2>Identification</h2>
           <div class="field-grid">
-            <BaseTextField v-model="form.name" label="Coin name" placeholder="e.g. Morgan Silver Dollar" required />
+            <BaseSelect
+              id="coin-name"
+              :model-value="nameChoice"
+              :items="nameOptions"
+              label="Coin name"
+              include-empty-option
+              empty-option-label="Select a coin name"
+              hint="Choose an existing name or add a new one."
+              required
+              @update:model-value="handleNameChoice"
+            />
+            <BaseTextField
+              v-if="nameChoice === NEW_NAME"
+              id="new-coin-name"
+              v-model="form.name"
+              label="New coin name"
+              placeholder="e.g. Morgan Silver Dollar"
+              maxlength="255"
+              required
+            />
             <BaseSelect
               :model-value="collectionChoice"
               :items="collectionOptions"
@@ -77,7 +96,7 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { getCoinCollectionNames } from '@/utils/coinGroups.js'
+import { getCoinCollectionNames, getCoinNames } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -87,10 +106,24 @@ const isEditing = computed(() => Boolean(props.id))
 const isLoading = computed(() => coinStore.isLoading)
 const errorMessage = ref('')
 const form = reactive(emptyCoin())
+const NEW_NAME = 'new'
+const nameChoice = ref('')
 const NEW_COLLECTION = '__create_new_collection__'
 const collectionChoice = ref('')
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
 const collectionRoute = computed(() => ({ name: 'Coins', query: { view: returnView } }))
+const nameOptions = computed(() => {
+  const names = getCoinNames(coinStore.allCoins)
+  const current = isEditing.value ? String(form.name ?? '').trim() : ''
+  if (current && !names.some(name => name.toLocaleLowerCase() === current.toLocaleLowerCase())) {
+    names.push(current)
+    names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  }
+  return [
+    ...names.map(name => ({ value: `existing:${name}`, title: name })),
+    { value: NEW_NAME, title: 'Add a new coin name…' },
+  ]
+})
 const collectionOptions = computed(() => [
   { value: '', title: 'No collection' },
   ...getCoinCollectionNames(coinStore.allCoins).map(name => ({ value: name, title: name })),
@@ -100,22 +133,35 @@ const collectionOptions = computed(() => [
 onMounted(async () => {
   errorMessage.value = ''
   try {
-    if (!coinStore.allCoins.length) await coinStore.fetchCoins()
-    if (isEditing.value) {
+    await coinStore.fetchCoins()
+  } catch {
+    errorMessage.value = 'We could not load existing coin names and collections. You can still add a new name or collection.'
+  }
+  if (isEditing.value) {
+    try {
       const coin = await coinStore.fetchCoin(props.id)
       Object.assign(form, coin)
+      const currentName = String(coin.name || '').trim()
+      nameChoice.value = nameOptions.value.find(option =>
+        option.value.startsWith('existing:') && option.title.toLocaleLowerCase() === currentName.toLocaleLowerCase()
+      )?.value || ''
       const currentCollection = String(coin.collection_name || '').trim()
       collectionChoice.value = collectionOptions.value.find(option =>
         option.value && option.value !== NEW_COLLECTION &&
         option.value.toLocaleLowerCase() === currentCollection.toLocaleLowerCase()
       )?.value || currentCollection
+    } catch {
+      errorMessage.value = 'We could not load this coin. Return to your collection and try again.'
     }
-  } catch {
-    errorMessage.value = isEditing.value
-      ? 'We could not load this coin. Return to your collection and try again.'
-      : 'We could not load your existing collections. You can still create a new collection.'
   }
 })
+
+function handleNameChoice(choice) {
+  nameChoice.value = choice || ''
+  form.name = nameChoice.value.startsWith('existing:')
+    ? nameChoice.value.slice('existing:'.length)
+    : ''
+}
 
 function handleCollectionChoice(choice) {
   collectionChoice.value = choice || ''
