@@ -96,7 +96,25 @@
               maxlength="255"
               required
             />
-            <BaseTextField v-model="form.composition" label="Composition" placeholder="e.g. 90% silver" />
+            <BaseSelect
+              id="coin-composition"
+              :model-value="compositionChoice"
+              :items="compositionOptions"
+              label="Composition"
+              include-empty-option
+              empty-option-label="No composition"
+              hint="Choose an existing composition or add a new one."
+              @update:model-value="handleAttributeChoice('composition', $event)"
+            />
+            <BaseTextField
+              v-if="compositionChoice === NEW_ATTRIBUTE"
+              id="new-coin-composition"
+              v-model="form.composition"
+              label="New composition"
+              placeholder="e.g. 90% silver"
+              maxlength="255"
+              required
+            />
             <BaseTextField v-model="form.date_acquired" label="Date acquired" type="date" />
           </div>
         </section>
@@ -147,6 +165,7 @@ const nameChoice = ref('')
 const NEW_ATTRIBUTE = 'new'
 const denominationChoice = ref('')
 const gradeChoice = ref('')
+const compositionChoice = ref('')
 const NEW_COLLECTION = '__create_new_collection__'
 const collectionChoice = ref('')
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
@@ -170,6 +189,7 @@ const collectionOptions = computed(() => [
 ])
 const denominationOptions = computed(() => attributeOptions('denomination', 'Add a new denomination…'))
 const gradeOptions = computed(() => attributeOptions('grade', 'Add a new grade…'))
+const compositionOptions = computed(() => attributeOptions('composition', 'Add a new composition…'))
 
 function attributeOptions(field, newLabel) {
   const values = getCoinFieldValues(coinStore.allCoins, field)
@@ -206,6 +226,7 @@ onMounted(async () => {
       )?.value || ''
       denominationChoice.value = currentAttributeChoice(coin.denomination, denominationOptions.value)
       gradeChoice.value = currentAttributeChoice(coin.grade, gradeOptions.value)
+      compositionChoice.value = currentAttributeChoice(coin.composition, compositionOptions.value)
       const currentCollection = String(coin.collection_name || '').trim()
       collectionChoice.value = collectionOptions.value.find(option =>
         option.value && option.value !== NEW_COLLECTION &&
@@ -227,7 +248,8 @@ function handleNameChoice(choice) {
 function handleAttributeChoice(field, choice) {
   const selected = choice || ''
   if (field === 'denomination') denominationChoice.value = selected
-  else gradeChoice.value = selected
+  else if (field === 'grade') gradeChoice.value = selected
+  else if (field === 'composition') compositionChoice.value = selected
   form[field] = selected.startsWith('existing:') ? selected.slice('existing:'.length) : ''
 }
 
@@ -255,6 +277,10 @@ async function saveCoin() {
   }
   if (gradeChoice.value === NEW_ATTRIBUTE && !form.grade.trim()) {
     errorMessage.value = 'Please enter a new grade or choose No grade.'
+    return
+  }
+  if (compositionChoice.value === NEW_ATTRIBUTE && !form.composition.trim()) {
+    errorMessage.value = 'Please enter a new composition or choose No composition.'
     return
   }
   errorMessage.value = ''

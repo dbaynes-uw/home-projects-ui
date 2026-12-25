@@ -70,6 +70,19 @@ test('provides distinct denomination and grade choices from existing coins', () 
   assert.equal(coins[0].denomination, ' One Dollar ')
 })
 
+test('provides distinct composition choices from existing coins', () => {
+  const coins = [
+    { composition: ' 90% Silver ' },
+    { composition: '90% silver' },
+    { composition: 'Copper' },
+    { composition: null },
+    {},
+  ]
+  assert.deepEqual(getCoinFieldValues(coins, 'composition'), ['90% Silver', 'Copper'])
+  assert.equal(coins[0].composition, ' 90% Silver ')
+  assert.deepEqual(getCoinFieldValues([], 'composition'), [])
+})
+
 test('expands and collapses groups independently without mutating previous state', () => {
   const initial = new Set()
   const first = toggleCoinGroup(initial, 'named:wheat pennies')
