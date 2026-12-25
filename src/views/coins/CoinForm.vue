@@ -56,10 +56,46 @@
               required
             />
             <BaseTextField v-model="form.country" label="Country" placeholder="United States" />
-            <BaseTextField v-model="form.denomination" label="Denomination" placeholder="One dollar" />
+            <BaseSelect
+              id="coin-denomination"
+              :model-value="denominationChoice"
+              :items="denominationOptions"
+              label="Denomination"
+              include-empty-option
+              empty-option-label="No denomination"
+              hint="Choose an existing denomination or add a new one."
+              @update:model-value="handleAttributeChoice('denomination', $event)"
+            />
+            <BaseTextField
+              v-if="denominationChoice === NEW_ATTRIBUTE"
+              id="new-coin-denomination"
+              v-model="form.denomination"
+              label="New denomination"
+              placeholder="e.g. One dollar"
+              maxlength="255"
+              required
+            />
             <BaseTextField v-model="form.year" label="Year" type="number" min="1" max="9999" step="1" />
             <BaseTextField v-model="form.mint_mark" label="Mint mark" placeholder="e.g. S, D, or none" />
-            <BaseTextField v-model="form.grade" label="Grade" placeholder="e.g. MS-65" />
+            <BaseSelect
+              id="coin-grade"
+              :model-value="gradeChoice"
+              :items="gradeOptions"
+              label="Grade"
+              include-empty-option
+              empty-option-label="No grade"
+              hint="Choose an existing grade or add a new one."
+              @update:model-value="handleAttributeChoice('grade', $event)"
+            />
+            <BaseTextField
+              v-if="gradeChoice === NEW_ATTRIBUTE"
+              id="new-coin-grade"
+              v-model="form.grade"
+              label="New grade"
+              placeholder="e.g. MS-65"
+              maxlength="255"
+              required
+            />
             <BaseTextField v-model="form.composition" label="Composition" placeholder="e.g. 90% silver" />
             <BaseTextField v-model="form.date_acquired" label="Date acquired" type="date" />
           </div>
@@ -96,7 +132,7 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { getCoinCollectionNames, getCoinNames } from '@/utils/coinGroups.js'
+import { getCoinCollectionNames, getCoinFieldValues, getCoinNames } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -108,6 +144,9 @@ const errorMessage = ref('')
 const form = reactive(emptyCoin())
 const NEW_NAME = 'new'
 const nameChoice = ref('')
+const NEW_ATTRIBUTE = 'new'
+const denominationChoice = ref('')
+const gradeChoice = ref('')
 const NEW_COLLECTION = '__create_new_collection__'
 const collectionChoice = ref('')
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
@@ -129,13 +168,33 @@ const collectionOptions = computed(() => [
   ...getCoinCollectionNames(coinStore.allCoins).map(name => ({ value: name, title: name })),
   { value: NEW_COLLECTION, title: 'Create a new collection…' },
 ])
+const denominationOptions = computed(() => attributeOptions('denomination', 'Add a new denomination…'))
+const gradeOptions = computed(() => attributeOptions('grade', 'Add a new grade…'))
+
+function attributeOptions(field, newLabel) {
+  const values = getCoinFieldValues(coinStore.allCoins, field)
+  const current = isEditing.value ? String(form[field] ?? '').trim() : ''
+  if (current && !values.some(value => value.toLocaleLowerCase() === current.toLocaleLowerCase())) {
+    values.push(current)
+    values.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  }
+  return [
+    ...values.map(value => ({ value: `existing:${value}`, title: value })),
+    { value: NEW_ATTRIBUTE, title: newLabel },
+  ]
+}
+
+function currentAttributeChoice(value, options) {
+  const current = String(value ?? '').trim().toLocaleLowerCase()
+  return options.find(option => option.value.startsWith('existing:') && option.title.toLocaleLowerCase() === current)?.value || ''
+}
 
 onMounted(async () => {
   errorMessage.value = ''
   try {
     await coinStore.fetchCoins()
   } catch {
-    errorMessage.value = 'We could not load existing coin names and collections. You can still add a new name or collection.'
+    errorMessage.value = 'We could not load existing coin details. You can still enter new values.'
   }
   if (isEditing.value) {
     try {
@@ -145,6 +204,8 @@ onMounted(async () => {
       nameChoice.value = nameOptions.value.find(option =>
         option.value.startsWith('existing:') && option.title.toLocaleLowerCase() === currentName.toLocaleLowerCase()
       )?.value || ''
+      denominationChoice.value = currentAttributeChoice(coin.denomination, denominationOptions.value)
+      gradeChoice.value = currentAttributeChoice(coin.grade, gradeOptions.value)
       const currentCollection = String(coin.collection_name || '').trim()
       collectionChoice.value = collectionOptions.value.find(option =>
         option.value && option.value !== NEW_COLLECTION &&
@@ -163,6 +224,13 @@ function handleNameChoice(choice) {
     : ''
 }
 
+function handleAttributeChoice(field, choice) {
+  const selected = choice || ''
+  if (field === 'denomination') denominationChoice.value = selected
+  else gradeChoice.value = selected
+  form[field] = selected.startsWith('existing:') ? selected.slice('existing:'.length) : ''
+}
+
 function handleCollectionChoice(choice) {
   collectionChoice.value = choice || ''
   if (collectionChoice.value !== NEW_COLLECTION) {
@@ -179,6 +247,14 @@ async function saveCoin() {
   }
   if (collectionChoice.value === NEW_COLLECTION && !form.collection_name.trim()) {
     errorMessage.value = 'Please enter a name for the new collection, or choose No collection.'
+    return
+  }
+  if (denominationChoice.value === NEW_ATTRIBUTE && !form.denomination.trim()) {
+    errorMessage.value = 'Please enter a new denomination or choose No denomination.'
+    return
+  }
+  if (gradeChoice.value === NEW_ATTRIBUTE && !form.grade.trim()) {
+    errorMessage.value = 'Please enter a new grade or choose No grade.'
     return
   }
   errorMessage.value = ''

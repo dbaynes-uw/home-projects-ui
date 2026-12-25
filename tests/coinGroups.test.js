@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getCoinCollectionNames, getCoinNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -54,6 +54,20 @@ test('provides alphabetized unique coin names without changing stored names', ()
   assert.deepEqual(getCoinNames(coins), ['Morgan Dollar', 'Wheat Penny'])
   assert.equal(coins[0].name, ' Wheat Penny ')
   assert.deepEqual(getCoinNames([]), [])
+})
+
+test('provides distinct denomination and grade choices from existing coins', () => {
+  const coins = [
+    { denomination: ' One Dollar ', grade: 'MS-65' },
+    { denomination: 'one dollar', grade: 'ms-65' },
+    { denomination: '25 cents', grade: 'AU-50' },
+    { denomination: null, grade: '' },
+    {},
+  ]
+  assert.deepEqual(getCoinFieldValues(coins, 'denomination'), ['25 cents', 'One Dollar'])
+  assert.deepEqual(getCoinFieldValues(coins, 'grade'), ['AU-50', 'MS-65'])
+  assert.deepEqual(getCoinFieldValues([], 'grade'), [])
+  assert.equal(coins[0].denomination, ' One Dollar ')
 })
 
 test('expands and collapses groups independently without mutating previous state', () => {

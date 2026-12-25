@@ -46,9 +46,13 @@ export function getCoinCollectionNames(coins = []) {
 }
 
 export function getCoinNames(coins = []) {
+  return getCoinFieldValues(coins, 'name')
+}
+
+export function getCoinFieldValues(coins = [], field) {
   const namesByKey = new Map()
   for (const coin of coins) {
-    const name = String(coin.name ?? '').trim()
+    const name = String(coin[field] ?? '').trim()
     if (!name) continue
     const key = name.toLocaleLowerCase()
     if (!namesByKey.has(key)) namesByKey.set(key, name)
