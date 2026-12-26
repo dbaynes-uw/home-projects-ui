@@ -32,6 +32,29 @@ export function toggleCoinGroup(expandedGroups, key) {
   return next
 }
 
+export function coinSubgroupKey(collectionKey, subgroupKey) {
+  return JSON.stringify([collectionKey, subgroupKey])
+}
+
+export function groupCoinsByYearAndMint(coins = []) {
+  const groups = new Map()
+  for (const coin of coins) {
+    const year = String(coin.year ?? '').trim()
+    const mintMark = String(coin.mint_mark ?? '').trim()
+    const key = JSON.stringify([year, mintMark.toLocaleLowerCase()])
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        year: year || 'Year not recorded',
+        mintMark: mintMark || 'Mint mark not recorded',
+        coins: [],
+      })
+    }
+    groups.get(key).coins.push(coin)
+  }
+  return [...groups.values()]
+}
+
 export function getCoinCollectionNames(coins = []) {
   const namesByKey = new Map()
   for (const coin of coins) {

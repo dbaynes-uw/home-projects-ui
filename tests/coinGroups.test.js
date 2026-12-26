@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -14,6 +14,32 @@ test('groups coins by named collection without losing individual coins', () => {
   assert.deepEqual(groups.map(group => group.name), ['Nickels', 'Wheat Pennies'])
   assert.deepEqual(groups[1].coins.map(coin => coin.id), [1, 2])
   assert.equal(coins.length, 3)
+})
+
+test('groups coins by year and mint within each collection', () => {
+  const coins = [
+    { id: 1, year: 1951, mint_mark: ' D ' },
+    { id: 2, year: 1951, mint_mark: 'd' },
+    { id: 3, year: 1951, mint_mark: 'S' },
+    { id: 4, year: 1952, mint_mark: 'D' },
+  ]
+  const groups = groupCoinsByYearAndMint(coins)
+  assert.deepEqual(groups.map(group => group.coins.map(coin => coin.id)), [[1, 2], [3], [4]])
+  assert.deepEqual(groups.map(group => [group.year, group.mintMark]), [['1951', 'D'], ['1951', 'S'], ['1952', 'D']])
+  assert.deepEqual(coins.map(coin => coin.id), [1, 2, 3, 4])
+})
+
+test('keeps unspecified year and mint distinct from recorded values', () => {
+  const groups = groupCoinsByYearAndMint([
+    { id: 1, year: null, mint_mark: '' },
+    { id: 2, mint_mark: null },
+    { id: 3, year: 1951, mint_mark: null },
+    { id: 4, year: 1951, mint_mark: 'P' },
+  ])
+  assert.deepEqual(groups.map(group => group.coins.map(coin => coin.id)), [[1, 2], [3], [4]])
+  assert.equal(groups[0].year, 'Year not recorded')
+  assert.equal(groups[0].mintMark, 'Mint mark not recorded')
+  assert.deepEqual(groupCoinsByYearAndMint([]), [])
 })
 
 test('normalizes group-name whitespace and case and puts ungrouped coins last', () => {
@@ -93,6 +119,17 @@ test('expands and collapses groups independently without mutating previous state
   assert.deepEqual([...first], ['named:wheat pennies'])
   assert.deepEqual([...both], ['named:wheat pennies', 'ungrouped'])
   assert.deepEqual([...last], ['ungrouped'])
+})
+
+test('year and mint subgroup expansion is scoped to its collection', () => {
+  const yearMint = groupCoinsByYearAndMint([{ year: 1951, mint_mark: 'D' }])[0].key
+  const wheat = coinSubgroupKey('named:wheat', yearMint)
+  const nickels = coinSubgroupKey('named:nickels', yearMint)
+  const expanded = toggleCoinGroup(new Set(), wheat)
+  assert.notEqual(wheat, nickels)
+  assert.equal(expanded.has(wheat), true)
+  assert.equal(expanded.has(nickels), false)
+  assert.equal(toggleCoinGroup(expanded, wheat).has(wheat), false)
 })
 
 test('keeps a collection named ungrouped separate from unassigned coins', () => {

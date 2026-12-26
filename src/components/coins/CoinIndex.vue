@@ -22,7 +22,17 @@
             </button>
           </th>
         </tr>
-        <tr v-for="coin in expandedGroups.has(group.key) ? group.coins : []" :key="coin.id">
+        <template v-for="subgroup in expandedGroups.has(group.key) ? groupCoinsByYearAndMint(group.coins) : []" :key="subgroup.key">
+          <tr class="subgroup-row">
+            <th colspan="10" scope="row">
+              <button type="button" class="subgroup-toggle" :aria-expanded="expandedSubgroups.has(coinSubgroupKey(group.key, subgroup.key))" @click="$emit('toggle-subgroup', group.key, subgroup.key)">
+                <i :class="expandedSubgroups.has(coinSubgroupKey(group.key, subgroup.key)) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
+                <span>{{ subgroup.year }} · {{ subgroup.mintMark }}</span>
+                <span class="subgroup-count">{{ subgroup.coins.length }} {{ subgroup.coins.length === 1 ? 'coin' : 'coins' }}</span>
+              </button>
+            </th>
+          </tr>
+        <tr v-for="coin in expandedSubgroups.has(coinSubgroupKey(group.key, subgroup.key)) ? subgroup.coins : []" :key="coin.id">
           <td class="name-cell">
             <span class="coin-name">{{ coin.name }}</span>
             <span v-if="coin.country" class="coin-country">{{ coin.country }}</span>
@@ -44,6 +54,7 @@
             </button>
           </td>
         </tr>
+        </template>
       </tbody>
       <tbody v-if="sortedCoins.length === 0">
         <tr><td colspan="10" class="empty-cell">No coins found.</td></tr>
@@ -54,14 +65,15 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { groupCoinsByCollection } from '@/utils/coinGroups.js'
+import { coinSubgroupKey, groupCoinsByCollection, groupCoinsByYearAndMint } from '@/utils/coinGroups.js'
 
 const props = defineProps({
   coins: { type: Array, default: () => [] },
   expandedGroups: { type: Set, default: () => new Set() },
+  expandedSubgroups: { type: Set, default: () => new Set() },
 })
 
-defineEmits(['edit', 'delete', 'toggle-group'])
+defineEmits(['edit', 'delete', 'toggle-group', 'toggle-subgroup'])
 
 const columns = [
   { key: 'name', label: 'Coin' },
@@ -138,6 +150,12 @@ function formatDate(value) {
 .group-toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: -3px; }
 .group-toggle i { width: 1rem; font-size: 0.75rem; }
 .group-count { margin-left: auto; color: #78859a; font-size: 0.76rem; font-weight: 500; }
+.coin-table .subgroup-row th { padding: 0; border-top: 1px solid #e4e9f2; background: #f9fafc; color: #53617a; font-size: 0.8rem; }
+.subgroup-toggle { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.65rem 0.75rem 0.65rem 2.4rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.subgroup-toggle:hover { color: #3659a7; background: #f1f5fb; }
+.subgroup-toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: -3px; }
+.subgroup-toggle i { width: 1rem; font-size: 0.7rem; }
+.subgroup-count { margin-left: auto; color: #78859a; font-weight: 400; }
 .sort-button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .sort-button:focus-visible, .action-button:focus-visible { outline: 2px solid #5575bb; outline-offset: 3px; }
 .sort-icon { color: #9aa5b6; }

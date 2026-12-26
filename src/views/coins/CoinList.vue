@@ -48,12 +48,23 @@
             </button>
           </h2>
         </header>
-        <div v-if="expandedGroups.has(group.key)" class="coin-group__grid">
-          <CoinCard v-for="coin in group.coins" :key="coin.id" :coin="coin" @edit="editCoin" @delete="confirmDelete" />
+        <div v-if="expandedGroups.has(group.key)" class="coin-subgroups">
+          <section v-for="subgroup in groupCoinsByYearAndMint(group.coins)" :key="subgroup.key" class="coin-subgroup">
+            <h3 class="coin-subgroup__heading">
+              <button type="button" class="coin-subgroup__toggle" :aria-expanded="isSubgroupExpanded(group.key, subgroup.key)" @click="toggleSubgroup(group.key, subgroup.key)">
+                <i :class="isSubgroupExpanded(group.key, subgroup.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
+                <span>{{ subgroup.year }} · {{ subgroup.mintMark }}</span>
+                <span class="coin-subgroup__count">{{ subgroup.coins.length }} {{ subgroup.coins.length === 1 ? 'coin' : 'coins' }}</span>
+              </button>
+            </h3>
+            <div v-if="isSubgroupExpanded(group.key, subgroup.key)" class="coin-group__grid">
+              <CoinCard v-for="coin in subgroup.coins" :key="coin.id" :coin="coin" @edit="editCoin" @delete="confirmDelete" />
+            </div>
+          </section>
         </div>
       </section>
     </div>
-    <CoinIndex v-else-if="filteredCoins.length" :coins="filteredCoins" :expanded-groups="expandedGroups" @toggle-group="toggleGroup" @edit="editCoin" @delete="confirmDelete" />
+    <CoinIndex v-else-if="filteredCoins.length" :coins="filteredCoins" :expanded-groups="expandedGroups" :expanded-subgroups="expandedSubgroups" @toggle-group="toggleGroup" @toggle-subgroup="toggleSubgroup" @edit="editCoin" @delete="confirmDelete" />
     <div v-else class="state-panel empty-state">
       <span class="empty-medallion"><i class="fas fa-coins"></i></span>
       <h2>{{ searchText ? 'No matching coins' : 'Your collection starts here' }}</h2>
@@ -73,7 +84,7 @@ import ConfirmDialogue from '@/components/ConfirmDialogue.vue'
 import CoinCard from '@/components/coins/CoinCard.vue'
 import CoinIndex from '@/components/coins/CoinIndex.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { groupCoinsByCollection, toggleCoinGroup } from '@/utils/coinGroups.js'
+import { coinSubgroupKey, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '@/utils/coinGroups.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -83,6 +94,7 @@ const searchText = ref('')
 const loadError = ref('')
 const currentView = ref(route.query.view === 'table' ? 'table' : 'cards')
 const expandedGroups = ref(new Set())
+const expandedSubgroups = ref(new Set())
 const coins = computed(() => coinStore.allCoins)
 const isLoading = computed(() => coinStore.isLoading)
 const filteredCoins = computed(() => {
@@ -99,6 +111,14 @@ onMounted(loadCoins)
 
 function toggleGroup(key) {
   expandedGroups.value = toggleCoinGroup(expandedGroups.value, key)
+}
+
+function isSubgroupExpanded(groupKey, subgroupKey) {
+  return expandedSubgroups.value.has(coinSubgroupKey(groupKey, subgroupKey))
+}
+
+function toggleSubgroup(groupKey, subgroupKey) {
+  expandedSubgroups.value = toggleCoinGroup(expandedSubgroups.value, coinSubgroupKey(groupKey, subgroupKey))
 }
 
 async function loadCoins() {
@@ -166,6 +186,14 @@ h1 i { color: #bd8a2c; }
 .coin-group__toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: 2px; }
 .coin-group__toggle i { width: 1rem; font-size: 0.8rem; }
 .coin-group__count { margin-left: auto; color: #78859a; font-size: 0.8rem; font-weight: 400; white-space: nowrap; }
+.coin-subgroups { display: flex; flex-direction: column; gap: 1.25rem; }
+.coin-subgroup__heading { margin: 0; color: #53617a; font-size: 0.9rem; }
+.coin-subgroup__toggle { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.65rem 0.75rem; border: 1px solid #e4e9f2; border-radius: 0.6rem; background: #f9fafc; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.coin-subgroup__toggle:hover { color: #3659a7; background: #f1f5fb; }
+.coin-subgroup__toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: 2px; }
+.coin-subgroup__toggle i { width: 1rem; font-size: 0.75rem; }
+.coin-subgroup__count { margin-left: auto; color: #78859a; font-size: 0.8rem; font-weight: 400; white-space: nowrap; }
+.coin-subgroup .coin-group__grid { margin-top: 0.75rem; }
 .coin-group__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
 .state-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 250px; gap: 0.6rem; padding: 2rem; border: 1px dashed #dbe2ed; border-radius: 1rem; background: rgba(255,255,255,.76); text-align: center; color: #66748b; }
 .state-panel p { margin: 0; }
