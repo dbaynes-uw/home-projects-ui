@@ -61,3 +61,31 @@ export function getCoinFieldValues(coins = [], field) {
     a.localeCompare(b, undefined, { sensitivity: 'base' })
   )
 }
+
+export function getCollectionCoinDefaults(coins, collectionName) {
+  const key = String(collectionName ?? '').trim().toLocaleLowerCase()
+  if (!key) return {}
+  const matches = coins.filter(coin =>
+    String(coin.collection_name ?? '').trim().toLocaleLowerCase() === key
+  )
+  const defaults = {}
+  for (const field of ['name', 'denomination', 'composition']) {
+    const values = getCoinFieldValues(matches, field)
+    if (values.length === 1) defaults[field] = values[0]
+  }
+  return defaults
+}
+
+export function applyCollectionCoinDefaults(currentValues, previousDefaults, nextDefaults) {
+  const values = { ...currentValues }
+  const applied = {}
+  for (const field of ['name', 'denomination', 'composition']) {
+    const current = String(values[field] ?? '')
+    const wasAutomatic = previousDefaults[field] !== undefined && current === previousDefaults[field]
+    if (!current.trim() || wasAutomatic) {
+      values[field] = nextDefaults[field] ?? ''
+      if (nextDefaults[field] !== undefined) applied[field] = nextDefaults[field]
+    }
+  }
+  return { values, applied }
+}

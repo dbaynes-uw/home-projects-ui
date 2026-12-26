@@ -21,6 +21,21 @@
           <h2>Identification</h2>
           <div class="field-grid">
             <BaseSelect
+              :model-value="collectionChoice"
+              :items="collectionOptions"
+              label="Collection / Group"
+              hint="Choose a collection to fill matching blank details; mixed values remain unchanged."
+              @update:model-value="handleCollectionChoice"
+            />
+            <BaseTextField
+              v-if="collectionChoice === NEW_COLLECTION"
+              v-model="form.collection_name"
+              label="New collection name"
+              placeholder="e.g. Wheat Pennies"
+              maxlength="100"
+              required
+            />            
+            <BaseSelect
               id="coin-name"
               :model-value="nameChoice"
               :items="nameOptions"
@@ -38,21 +53,6 @@
               label="New coin name"
               placeholder="e.g. Morgan Silver Dollar"
               maxlength="255"
-              required
-            />
-            <BaseSelect
-              :model-value="collectionChoice"
-              :items="collectionOptions"
-              label="Collection / Group"
-              hint="Choose an existing collection or create a new one."
-              @update:model-value="handleCollectionChoice"
-            />
-            <BaseTextField
-              v-if="collectionChoice === NEW_COLLECTION"
-              v-model="form.collection_name"
-              label="New collection name"
-              placeholder="e.g. Wheat Pennies"
-              maxlength="100"
               required
             />
             <BaseTextField v-model="form.country" label="Country" placeholder="United States" />
@@ -150,7 +150,7 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { getCoinCollectionNames, getCoinFieldValues, getCoinNames } from '@/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -168,6 +168,7 @@ const gradeChoice = ref('')
 const compositionChoice = ref('')
 const NEW_COLLECTION = '__create_new_collection__'
 const collectionChoice = ref('')
+let autoFilledDetails = {}
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
 const collectionRoute = computed(() => ({ name: 'Coins', query: { view: returnView } }))
 const nameOptions = computed(() => {
@@ -239,6 +240,7 @@ onMounted(async () => {
 })
 
 function handleNameChoice(choice) {
+  delete autoFilledDetails.name
   nameChoice.value = choice || ''
   form.name = nameChoice.value.startsWith('existing:')
     ? nameChoice.value.slice('existing:'.length)
@@ -246,6 +248,7 @@ function handleNameChoice(choice) {
 }
 
 function handleAttributeChoice(field, choice) {
+  delete autoFilledDetails[field]
   const selected = choice || ''
   if (field === 'denomination') denominationChoice.value = selected
   else if (field === 'grade') gradeChoice.value = selected
@@ -259,6 +262,22 @@ function handleCollectionChoice(choice) {
     form.collection_name = collectionChoice.value
   } else {
     form.collection_name = ''
+  }
+  const defaults = collectionChoice.value && collectionChoice.value !== NEW_COLLECTION
+    ? getCollectionCoinDefaults(coinStore.allCoins, collectionChoice.value)
+    : {}
+  const previous = { name: form.name, denomination: form.denomination, composition: form.composition }
+  const { values, applied } = applyCollectionCoinDefaults(form, autoFilledDetails, defaults)
+  autoFilledDetails = applied
+  for (const field of ['name', 'denomination', 'composition']) form[field] = values[field]
+  if (previous.name !== form.name) {
+    nameChoice.value = currentAttributeChoice(form.name, nameOptions.value) || (form.name ? NEW_NAME : '')
+  }
+  if (previous.denomination !== form.denomination) {
+    denominationChoice.value = currentAttributeChoice(form.denomination, denominationOptions.value) || (form.denomination ? NEW_ATTRIBUTE : '')
+  }
+  if (previous.composition !== form.composition) {
+    compositionChoice.value = currentAttributeChoice(form.composition, compositionOptions.value) || (form.composition ? NEW_ATTRIBUTE : '')
   }
 }
 

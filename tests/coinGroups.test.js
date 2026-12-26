@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -102,4 +102,26 @@ test('keeps a collection named ungrouped separate from unassigned coins', () => 
   ])
   assert.equal(new Set(groups.map(group => group.key)).size, 2)
   assert.deepEqual(groups.map(group => group.coins[0].id), [1, 2])
+})
+
+test('prefills only consistent nonblank details from the chosen collection', () => {
+  const coins = [
+    { collection_name: ' Wheat ', name: 'Penny', denomination: 'One cent', composition: 'Copper' },
+    { collection_name: 'wheat', name: 'penny', denomination: 'one cent', composition: 'Steel' },
+    { collection_name: 'Wheat', name: 'PENNY', denomination: null },
+    { collection_name: 'Other', name: 'Dime', denomination: 'Ten cents', composition: 'Silver' },
+  ]
+  assert.deepEqual(getCollectionCoinDefaults(coins, 'WHEAT'), { name: 'Penny', denomination: 'One cent' })
+  assert.deepEqual(getCollectionCoinDefaults(coins, ''), {})
+  assert.deepEqual(getCollectionCoinDefaults(coins, 'missing'), {})
+})
+
+test('updates previous automatic values but preserves manually entered values', () => {
+  const initial = { name: '', denomination: '', composition: 'My alloy', grade: 'MS-65' }
+  const first = applyCollectionCoinDefaults(initial, {}, { name: 'Penny', denomination: 'One cent', composition: 'Copper' })
+  assert.deepEqual(first.values, { name: 'Penny', denomination: 'One cent', composition: 'My alloy', grade: 'MS-65' })
+  const next = applyCollectionCoinDefaults({ ...first.values, name: 'Custom' }, first.applied, { name: 'Dime', composition: 'Silver' })
+  assert.deepEqual(next.values, { name: 'Custom', denomination: '', composition: 'My alloy', grade: 'MS-65' })
+  assert.deepEqual(next.applied, {})
+  assert.equal(initial.name, '')
 })
