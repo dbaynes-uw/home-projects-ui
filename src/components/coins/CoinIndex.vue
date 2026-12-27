@@ -22,7 +22,7 @@
             </button>
           </th>
         </tr>
-        <template v-for="subgroup in expandedGroups.has(group.key) ? groupCoinsByYearAndMint(group.coins) : []" :key="subgroup.key">
+        <template v-for="subgroup in expandedGroups.has(group.key) ? groupCoinsByYearAndMint(group.coins, sortField === 'year' ? sortDirection : 'asc') : []" :key="subgroup.key">
           <tr class="subgroup-row">
             <th colspan="10" scope="row">
               <button type="button" class="subgroup-toggle" :aria-expanded="expandedSubgroups.has(coinSubgroupKey(group.key, subgroup.key))" @click="$emit('toggle-subgroup', group.key, subgroup.key)">
@@ -87,7 +87,7 @@ const columns = [
   { key: 'estimated_value', label: 'Est. value' },
 ]
 const sortField = ref('year')
-const sortDirection = ref('desc')
+const sortDirection = ref('asc')
 
 const sortedCoins = computed(() => [...props.coins].sort((a, b) => {
   const left = a[sortField.value]
@@ -109,7 +109,7 @@ function sortBy(field) {
   if (sortField.value === field) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
   else {
     sortField.value = field
-    sortDirection.value = field === 'year' || field === 'date_acquired' ? 'desc' : 'asc'
+    sortDirection.value = field === 'date_acquired' ? 'desc' : 'asc'
   }
 }
 

@@ -36,10 +36,26 @@ test('keeps unspecified year and mint distinct from recorded values', () => {
     { id: 3, year: 1951, mint_mark: null },
     { id: 4, year: 1951, mint_mark: 'P' },
   ])
-  assert.deepEqual(groups.map(group => group.coins.map(coin => coin.id)), [[1, 2], [3], [4]])
-  assert.equal(groups[0].year, 'Year not recorded')
-  assert.equal(groups[0].mintMark, 'Mint mark not recorded')
+  assert.deepEqual(groups.map(group => group.coins.map(coin => coin.id)), [[4], [3], [1, 2]])
+  assert.equal(groups[2].year, 'Year not recorded')
+  assert.equal(groups[2].mintMark, 'Mint mark not recorded')
   assert.deepEqual(groupCoinsByYearAndMint([]), [])
+})
+
+test('orders year and mint subgroups chronologically with missing years last', () => {
+  const coins = [
+    { id: 1, year: 2001, mint_mark: 'S' },
+    { id: 2, year: null, mint_mark: null },
+    { id: 3, year: 1909, mint_mark: 'S' },
+    { id: 4, year: 1909, mint_mark: 'D' },
+    { id: 5, year: 1909, mint_mark: null },
+    { id: 6, year: 2001, mint_mark: 's' },
+  ]
+  const ascending = groupCoinsByYearAndMint(coins)
+  assert.deepEqual(ascending.map(group => group.coins.map(coin => coin.id)), [[4], [3], [5], [1, 6], [2]])
+  const descending = groupCoinsByYearAndMint(coins, 'desc')
+  assert.deepEqual(descending.map(group => group.coins.map(coin => coin.id)), [[1, 6], [4], [3], [5], [2]])
+  assert.deepEqual(coins.map(coin => coin.id), [1, 2, 3, 4, 5, 6])
 })
 
 test('normalizes group-name whitespace and case and puts ungrouped coins last', () => {

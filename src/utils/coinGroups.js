@@ -36,7 +36,7 @@ export function coinSubgroupKey(collectionKey, subgroupKey) {
   return JSON.stringify([collectionKey, subgroupKey])
 }
 
-export function groupCoinsByYearAndMint(coins = []) {
+export function groupCoinsByYearAndMint(coins = [], direction = 'asc') {
   const groups = new Map()
   for (const coin of coins) {
     const year = String(coin.year ?? '').trim()
@@ -52,7 +52,18 @@ export function groupCoinsByYearAndMint(coins = []) {
     }
     groups.get(key).coins.push(coin)
   }
-  return [...groups.values()]
+  return [...groups.values()].sort((a, b) => {
+    const [yearA, mintA] = JSON.parse(a.key)
+    const [yearB, mintB] = JSON.parse(b.key)
+    if (!yearA || !yearB) {
+      if (yearA !== yearB) return yearA ? -1 : 1
+    } else {
+      const byYear = Number(yearA) - Number(yearB)
+      if (byYear) return direction === 'desc' ? -byYear : byYear
+    }
+    if (!mintA || !mintB) return mintA ? -1 : mintB ? 1 : 0
+    return mintA.localeCompare(mintB, undefined, { sensitivity: 'base' })
+  })
 }
 
 export function getCoinCollectionNames(coins = []) {
