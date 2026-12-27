@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -110,6 +110,13 @@ test('provides distinct denomination and grade choices from existing coins', () 
   assert.deepEqual(getCoinFieldValues(coins, 'grade'), ['AU-50', 'MS-65'])
   assert.deepEqual(getCoinFieldValues([], 'grade'), [])
   assert.equal(coins[0].denomination, ' One Dollar ')
+})
+
+test('lists standard coin grades first and other grades alphabetically', () => {
+  const coins = [{ grade: 'MS-65' }, { grade: ' good ' }, { grade: 'AU-50' }, { grade: 'GOOD' }, { grade: null }]
+  assert.deepEqual(getCoinGrades(coins, 'Very Fine'), ['Poor', 'Good', 'Fine', 'Extremely Fine', 'AU-50', 'MS-65', 'Very Fine'])
+  assert.deepEqual(getCoinGrades([]), ['Poor', 'Good', 'Fine', 'Extremely Fine'])
+  assert.equal(coins[1].grade, ' good ')
 })
 
 test('provides distinct composition choices from existing coins', () => {

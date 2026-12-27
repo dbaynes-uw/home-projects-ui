@@ -83,6 +83,13 @@ export function getCoinNames(coins = []) {
   return getCoinFieldValues(coins, 'name')
 }
 
+export function getCoinGrades(coins = [], currentGrade = '') {
+  const standardGrades = ['Poor', 'Good', 'Fine', 'Extremely Fine']
+  const standardKeys = new Set(standardGrades.map(grade => grade.toLocaleLowerCase()))
+  const values = getCoinFieldValues([...coins, { grade: currentGrade }], 'grade')
+  return [...standardGrades, ...values.filter(grade => !standardKeys.has(grade.toLocaleLowerCase()))]
+}
+
 export function getCoinFieldValues(coins = [], field) {
   const namesByKey = new Map()
   for (const coin of coins) {

@@ -150,7 +150,7 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinNames } from '@/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -189,7 +189,10 @@ const collectionOptions = computed(() => [
   { value: NEW_COLLECTION, title: 'Create a new collection…' },
 ])
 const denominationOptions = computed(() => attributeOptions('denomination', 'Add a new denomination…'))
-const gradeOptions = computed(() => attributeOptions('grade', 'Add a new grade…'))
+const gradeOptions = computed(() => [
+  ...getCoinGrades(coinStore.allCoins, isEditing.value ? form.grade : '').map(grade => ({ value: `existing:${grade}`, title: grade })),
+  { value: NEW_ATTRIBUTE, title: 'Add a new grade…' },
+])
 const compositionOptions = computed(() => attributeOptions('composition', 'Add a new composition…'))
 
 function attributeOptions(field, newLabel) {
