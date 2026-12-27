@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, isValidCoinQuantity, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -72,6 +72,11 @@ test('normalizes group-name whitespace and case and puts ungrouped coins last', 
 
 test('returns no groups for an empty collection', () => {
   assert.deepEqual(groupCoinsByCollection([]), [])
+})
+
+test('quantity permits only whole numbers between 1 and 100', () => {
+  for (const value of ['1', '50', '100', 3]) assert.equal(isValidCoinQuantity(value), true)
+  for (const value of ['', null, '0', '-1', '101', '1.5', '1e2', ' 3 ', '1000']) assert.equal(isValidCoinQuantity(value), false)
 })
 
 test('provides unique collection dropdown options, ignoring case and whitespace', () => {

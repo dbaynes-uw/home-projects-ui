@@ -12,6 +12,9 @@ export default {
   createCoin(coin) {
     return api.post(resourceUrl, { coin })
   },
+  createCoins(coin, quantity) {
+    return api.post(`${resourceUrl}/batch_create`, { coin, quantity })
+  },
   updateCoin(coin) {
     return api.put(`${resourceUrl}/${coin.id}`, { coin })
   },

@@ -64,6 +64,21 @@ export const useCoinStore = defineStore('coins', {
       }
     },
 
+    async createCoins(coin, quantity) {
+      this.loading = true
+      this.error = null
+      try {
+        const { data } = await CoinService.createCoins(coin, quantity)
+        this.coins.unshift(...data)
+        return data
+      } catch (error) {
+        this.error = error.response?.data?.errors?.join(', ') || error.message || 'Unable to save these coins.'
+        throw error
+      } finally {
+        this.loading = false
+      }
+    },
+
     async updateCoin(coin) {
       this.loading = true
       this.error = null

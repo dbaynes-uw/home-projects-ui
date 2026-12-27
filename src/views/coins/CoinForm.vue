@@ -20,6 +20,18 @@
         <section class="form-section">
           <h2>Identification</h2>
           <div class="field-grid">
+            <BaseTextField
+              v-if="!isEditing"
+              id="coin-quantity"
+              v-model="quantity"
+              label="Quantity"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{1,3}"
+              maxlength="3"
+              hint="Create 1–100 separate, identical coin records. Prices are per coin."
+              required
+            />
             <BaseSelect
               :model-value="collectionChoice"
               :items="collectionOptions"
@@ -134,7 +146,7 @@
       <div class="form-actions">
         <BaseButton type="submit" variant="primary" :disabled="isLoading || !form.name.trim()">
           <i v-if="isLoading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-          {{ isLoading ? 'Saving…' : isEditing ? 'Save changes' : 'Add coin' }}
+          {{ isLoading ? 'Saving…' : isEditing ? 'Save changes' : Number(quantity) > 1 ? `Add ${quantity} coins` : 'Add coin' }}
         </BaseButton>
         <BaseButton type="button" variant="secondary" :disabled="isLoading" @click="router.push(collectionRoute)">Cancel</BaseButton>
       </div>
@@ -150,7 +162,7 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames } from '@/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, isValidCoinQuantity } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
@@ -160,6 +172,7 @@ const isEditing = computed(() => Boolean(props.id))
 const isLoading = computed(() => coinStore.isLoading)
 const errorMessage = ref('')
 const form = reactive(emptyCoin())
+const quantity = ref('1')
 const NEW_NAME = 'new'
 const nameChoice = ref('')
 const NEW_ATTRIBUTE = 'new'
@@ -289,6 +302,10 @@ async function saveCoin() {
     errorMessage.value = 'Please enter a coin name.'
     return
   }
+  if (!isEditing.value && !isValidCoinQuantity(quantity.value)) {
+    errorMessage.value = 'Quantity must be a whole number between 1 and 100.'
+    return
+  }
   const year = String(form.year ?? '')
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1)) {
     errorMessage.value = 'Please enter a year from 1 to 9999.'
@@ -314,11 +331,15 @@ async function saveCoin() {
   const payload = { ...form, name: form.name.trim() }
   try {
     if (isEditing.value) await coinStore.updateCoin(payload)
-    else await coinStore.createCoin(payload)
+    else if (Number(quantity.value) === 1) await coinStore.createCoin(payload)
+    else await coinStore.createCoins(payload, Number(quantity.value))
     router.push(collectionRoute.value)
   } catch (error) {
     const messages = error.response?.data?.errors
-    errorMessage.value = Array.isArray(messages) ? messages.join(' ') : 'The coin could not be saved. Check the fields and try again.'
+    errorMessage.value = Array.isArray(messages) ? messages.join(' ') :
+      !isEditing.value && Number(quantity.value) > 1 && (!error.response || error.response.status >= 500)
+        ? 'The result could not be confirmed. Check your collection before retrying to avoid duplicate coins.'
+        : 'The coin could not be saved. Check the fields and try again.'
   }
 }
 

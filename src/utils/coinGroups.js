@@ -36,6 +36,10 @@ export function coinSubgroupKey(collectionKey, subgroupKey) {
   return JSON.stringify([collectionKey, subgroupKey])
 }
 
+export function isValidCoinQuantity(quantity) {
+  return /^[0-9]{1,3}$/.test(String(quantity ?? '')) && Number(quantity) >= 1 && Number(quantity) <= 100
+}
+
 export function groupCoinsByYearAndMint(coins = [], direction = 'asc') {
   const groups = new Map()
   for (const coin of coins) {
