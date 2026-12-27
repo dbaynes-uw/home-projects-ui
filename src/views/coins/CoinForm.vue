@@ -75,7 +75,7 @@
               maxlength="255"
               required
             />
-            <BaseTextField v-model="form.year" label="Year" type="number" min="1" max="9999" step="1" />
+            <BaseTextField v-model="form.year" label="Year" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{1,4}" hint="Enter a year from 1 to 9999." />
             <BaseTextField v-model="form.mint_mark" label="Mint mark" placeholder="e.g. S, D, or none" />
             <BaseSelect
               id="coin-grade"
@@ -284,6 +284,11 @@ function handleCollectionChoice(choice) {
 async function saveCoin() {
   if (!form.name.trim()) {
     errorMessage.value = 'Please enter a coin name.'
+    return
+  }
+  const year = String(form.year ?? '')
+  if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1)) {
+    errorMessage.value = 'Please enter a year from 1 to 9999.'
     return
   }
   if (collectionChoice.value === NEW_COLLECTION && !form.collection_name.trim()) {
