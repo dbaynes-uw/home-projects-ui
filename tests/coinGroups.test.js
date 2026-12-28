@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyCollectionCoinDefaults, coinSubgroupKey, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, isValidCoinQuantity, toggleCoinGroup } from '../src/utils/coinGroups.js'
+import { applyCollectionCoinDefaults, coinCollectionAssignment, coinSubgroupKey, getCollectionCoinDefaults, getCollectionCoinDefaultsById, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, groupCoinsByCollection, groupCoinsByYearAndMint, isValidCoinQuantity, parseCoinCollectionLinks, toggleCoinGroup } from '../src/utils/coinGroups.js'
 
 test('groups coins by named collection without losing individual coins', () => {
   const coins = [
@@ -14,6 +14,32 @@ test('groups coins by named collection without losing individual coins', () => {
   assert.deepEqual(groups.map(group => group.name), ['Nickels', 'Wheat Pennies'])
   assert.deepEqual(groups[1].coins.map(coin => coin.id), [1, 2])
   assert.equal(coins.length, 3)
+})
+
+test('shows empty collections and groups coins by collection ID', () => {
+  const collections = [{ id: 1, name: 'Renamed' }, { id: 2, name: 'Empty' }]
+  const coins = [{ id: 11, coin_collection_id: 1, collection_name: 'Old Name' }, { id: 12, coin_collection_id: null }]
+  const groups = groupCoinsByCollection(coins, collections)
+  assert.deepEqual(groups.map(group => [group.name, group.coins.length]), [['Empty', 0], ['Renamed', 1], ['Ungrouped', 1]])
+  assert.equal(groups[1].key, 'collection:1')
+  assert.deepEqual(groupCoinsByCollection([], collections, 'empty').map(group => group.name), ['Empty'])
+  assert.deepEqual(groupCoinsByCollection([], collections, 'no match'), [])
+  assert.deepEqual(getCollectionCoinDefaultsById([{ coin_collection_id: 1, name: 'Penny' }, { coin_collection_id: 2, name: 'Dime' }], '1'), { name: 'Penny' })
+  assert.deepEqual(getCollectionCoinDefaultsById(coins, null), {})
+})
+
+test('parses collection reference links and rejects unsafe URLs', () => {
+  assert.deepEqual(parseCoinCollectionLinks(' https://example.com/a \n\nhttp://example.org '), { links: ['https://example.com/a', 'http://example.org'], error: null })
+  assert.deepEqual(parseCoinCollectionLinks(''), { links: [], error: null })
+  assert.ok(parseCoinCollectionLinks('javascript:alert(1)').error)
+  assert.ok(parseCoinCollectionLinks('not a link').error)
+  assert.ok(parseCoinCollectionLinks(null).error)
+})
+
+test('coin assignment uses an ID, a new name, or null without mixing them', () => {
+  assert.deepEqual(coinCollectionAssignment('existing:42', 'Stale name'), { coin_collection_id: '42' })
+  assert.deepEqual(coinCollectionAssignment('', 'Stale name'), { coin_collection_id: null })
+  assert.deepEqual(coinCollectionAssignment('__create_new_collection__', '  New name  '), { collection_name: 'New name' })
 })
 
 test('groups coins by year and mint within each collection', () => {

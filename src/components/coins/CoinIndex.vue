@@ -15,13 +15,17 @@
       <tbody v-for="group in groupedCoins" :key="group.key">
         <tr class="group-row">
           <th colspan="10" scope="rowgroup">
-            <button type="button" class="group-toggle" :aria-expanded="expandedGroups.has(group.key)" @click="$emit('toggle-group', group.key)">
-              <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
-              <span>{{ group.name }}</span>
-              <span class="group-count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
-            </button>
+            <div class="group-header">
+              <button type="button" class="group-toggle" :aria-expanded="expandedGroups.has(group.key)" :title="group.id != null ? 'Click to expand or collapse; double-click for collection details' : 'Click to expand or collapse'" @click="$emit('toggle-group', group.key)" @dblclick.stop="group.id != null && $emit('view-collection', group.id)">
+                <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
+                <span>{{ group.name }}</span>
+                <span class="group-count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
+              </button>
+              <button v-if="group.id != null" type="button" class="collection-details-link" :aria-label="`View ${group.name} collection details`" @click="$emit('view-collection', group.id)">Details</button>
+            </div>
           </th>
         </tr>
+        <tr v-if="expandedGroups.has(group.key) && !group.coins.length"><td colspan="10" class="empty-cell">No coins in this collection yet.</td></tr>
         <template v-for="subgroup in expandedGroups.has(group.key) ? groupCoinsByYearAndMint(group.coins, sortField === 'year' ? sortDirection : 'asc') : []" :key="subgroup.key">
           <tr class="subgroup-row">
             <th colspan="10" scope="row">
@@ -56,7 +60,7 @@
         </tr>
         </template>
       </tbody>
-      <tbody v-if="sortedCoins.length === 0">
+      <tbody v-if="groupedCoins.length === 0">
         <tr><td colspan="10" class="empty-cell">No coins found.</td></tr>
       </tbody>
     </table>
@@ -69,11 +73,13 @@ import { coinSubgroupKey, groupCoinsByCollection, groupCoinsByYearAndMint } from
 
 const props = defineProps({
   coins: { type: Array, default: () => [] },
+  collections: { type: Array, default: () => [] },
+  search: { type: String, default: '' },
   expandedGroups: { type: Set, default: () => new Set() },
   expandedSubgroups: { type: Set, default: () => new Set() },
 })
 
-defineEmits(['edit', 'delete', 'toggle-group', 'toggle-subgroup'])
+defineEmits(['edit', 'delete', 'toggle-group', 'toggle-subgroup', 'view-collection'])
 
 const columns = [
   { key: 'name', label: 'Coin' },
@@ -103,7 +109,7 @@ const sortedCoins = computed(() => [...props.coins].sort((a, b) => {
   }
   return sortDirection.value === 'asc' ? comparison : -comparison
 }))
-const groupedCoins = computed(() => groupCoinsByCollection(sortedCoins.value))
+const groupedCoins = computed(() => groupCoinsByCollection(sortedCoins.value, props.collections, props.search))
 
 function sortBy(field) {
   if (sortField.value === field) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
@@ -145,7 +151,10 @@ function formatDate(value) {
 .coin-table td { padding: 0.85rem 0.75rem; border-top: 1px solid #edf0f5; color: #35425a; font-size: 0.86rem; }
 .coin-table tbody tr:hover { background: #fbfcff; }
 .coin-table .group-row th { padding: 0; background: #eef2f8; color: #27344d; font-size: 0.88rem; text-align: left; }
-.group-toggle { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.75rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.group-header { display: flex; align-items: center; }
+.group-toggle { display: flex; flex: 1; align-items: center; gap: 0.7rem; width: 100%; padding: 0.75rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.collection-details-link { margin: 0 .75rem; border: 0; background: transparent; color: #3659a7; font: inherit; cursor: pointer; }
+.collection-details-link:hover { text-decoration: underline; }
 .group-toggle:hover { color: #3659a7; }
 .group-toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: -3px; }
 .group-toggle i { width: 1rem; font-size: 0.75rem; }

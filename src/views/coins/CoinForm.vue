@@ -33,6 +33,7 @@
               required
             />
             <BaseSelect
+              id="coin-collection"
               :model-value="collectionChoice"
               :items="collectionOptions"
               label="Collection / Group"
@@ -144,7 +145,7 @@
 
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
       <div class="form-actions">
-        <BaseButton type="submit" variant="primary" :disabled="isLoading || !form.name.trim()">
+        <BaseButton type="submit" variant="primary" :disabled="isLoading || !collectionsReady || !form.name.trim()">
           <i v-if="isLoading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
           {{ isLoading ? 'Saving…' : isEditing ? 'Save changes' : Number(quantity) > 1 ? `Add ${quantity} coins` : 'Add coin' }}
         </BaseButton>
@@ -162,14 +163,17 @@ import BaseTextField from '@/components/ui/BaseTextField.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
-import { applyCollectionCoinDefaults, getCollectionCoinDefaults, getCoinCollectionNames, getCoinFieldValues, getCoinGrades, getCoinNames, isValidCoinQuantity } from '@/utils/coinGroups.js'
+import { useCoinCollectionStore } from '@/stores/coins/CoinCollectionStore.js'
+import { applyCollectionCoinDefaults, coinCollectionAssignment, getCollectionCoinDefaultsById, getCoinFieldValues, getCoinGrades, getCoinNames, isValidCoinQuantity } from '@/utils/coinGroups.js'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const router = useRouter()
 const route = useRoute()
 const coinStore = useCoinStore()
+const collectionStore = useCoinCollectionStore()
 const isEditing = computed(() => Boolean(props.id))
-const isLoading = computed(() => coinStore.isLoading)
+const isLoading = computed(() => coinStore.isLoading || collectionStore.loading)
+const collectionsReady = ref(false)
 const errorMessage = ref('')
 const form = reactive(emptyCoin())
 const quantity = ref('1')
@@ -198,7 +202,8 @@ const nameOptions = computed(() => {
 })
 const collectionOptions = computed(() => [
   { value: '', title: 'No collection' },
-  ...getCoinCollectionNames(coinStore.allCoins).map(name => ({ value: name, title: name })),
+  ...[...collectionStore.collections].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .map(collection => ({ value: `existing:${collection.id}`, title: collection.name })),
   { value: NEW_COLLECTION, title: 'Create a new collection…' },
 ])
 const denominationOptions = computed(() => attributeOptions('denomination', 'Add a new denomination…'))
@@ -229,9 +234,10 @@ function currentAttributeChoice(value, options) {
 onMounted(async () => {
   errorMessage.value = ''
   try {
-    await coinStore.fetchCoins()
+    await Promise.all([coinStore.fetchCoins(), collectionStore.fetchCollections()])
+    collectionsReady.value = true
   } catch {
-    errorMessage.value = 'We could not load existing coin details. You can still enter new values.'
+    errorMessage.value = 'We could not load coin collections. Return to your collection and try again.'
   }
   if (isEditing.value) {
     try {
@@ -244,11 +250,11 @@ onMounted(async () => {
       denominationChoice.value = currentAttributeChoice(coin.denomination, denominationOptions.value)
       gradeChoice.value = currentAttributeChoice(coin.grade, gradeOptions.value)
       compositionChoice.value = currentAttributeChoice(coin.composition, compositionOptions.value)
-      const currentCollection = String(coin.collection_name || '').trim()
-      collectionChoice.value = collectionOptions.value.find(option =>
-        option.value && option.value !== NEW_COLLECTION &&
-        option.value.toLocaleLowerCase() === currentCollection.toLocaleLowerCase()
-      )?.value || currentCollection
+      collectionChoice.value = coin.coin_collection_id != null ? `existing:${coin.coin_collection_id}` : ''
+      if (coin.coin_collection_id != null && !collectionOptions.value.some(option => option.value === collectionChoice.value)) {
+        collectionsReady.value = false
+        errorMessage.value = 'This coin’s collection could not be loaded. Return to your collection and try again.'
+      }
     } catch {
       errorMessage.value = 'We could not load this coin. Return to your collection and try again.'
     }
@@ -274,13 +280,11 @@ function handleAttributeChoice(field, choice) {
 
 function handleCollectionChoice(choice) {
   collectionChoice.value = choice || ''
-  if (collectionChoice.value !== NEW_COLLECTION) {
-    form.collection_name = collectionChoice.value
-  } else {
-    form.collection_name = ''
-  }
-  const defaults = collectionChoice.value && collectionChoice.value !== NEW_COLLECTION
-    ? getCollectionCoinDefaults(coinStore.allCoins, collectionChoice.value)
+  const collectionId = collectionChoice.value.startsWith('existing:') ? collectionChoice.value.slice('existing:'.length) : null
+  form.coin_collection_id = collectionId
+  form.collection_name = collectionStore.collections.find(item => String(item.id) === collectionId)?.name || ''
+  const defaults = collectionId
+    ? getCollectionCoinDefaultsById(coinStore.allCoins, collectionId)
     : {}
   const previous = { name: form.name, denomination: form.denomination, composition: form.composition }
   const { values, applied } = applyCollectionCoinDefaults(form, autoFilledDetails, defaults)
@@ -298,6 +302,10 @@ function handleCollectionChoice(choice) {
 }
 
 async function saveCoin() {
+  if (!collectionsReady.value) {
+    errorMessage.value = 'Collections are unavailable. Return to your collection and try again.'
+    return
+  }
   if (!form.name.trim()) {
     errorMessage.value = 'Please enter a coin name.'
     return
@@ -329,6 +337,9 @@ async function saveCoin() {
   }
   errorMessage.value = ''
   const payload = { ...form, name: form.name.trim() }
+  delete payload.coin_collection_id
+  delete payload.collection_name
+  Object.assign(payload, coinCollectionAssignment(collectionChoice.value, form.collection_name))
   try {
     if (isEditing.value) await coinStore.updateCoin(payload)
     else if (Number(quantity.value) === 1) await coinStore.createCoin(payload)
@@ -345,7 +356,7 @@ async function saveCoin() {
 
 function emptyCoin() {
   return {
-    name: '', collection_name: '', country: '', denomination: '', year: '', mint_mark: '', grade: '',
+    name: '', collection_name: '', coin_collection_id: null, country: '', denomination: '', year: '', mint_mark: '', grade: '',
     composition: '', purchase_price: '', estimated_value: '', date_acquired: '',
     notes: '', url_to_reference: '',
   }

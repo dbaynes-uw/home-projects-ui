@@ -1,8 +1,24 @@
-export function groupCoinsByCollection(coins = []) {
+export function groupCoinsByCollection(coins = [], collections = [], search = '') {
   const groups = new Map()
   const ungrouped = []
+  const query = String(search ?? '').trim().toLocaleLowerCase()
+  const collectionsById = new Map(collections.map(collection => [String(collection.id), collection]))
+
+  for (const collection of collections) {
+    if (!query || String(collection.name ?? '').toLocaleLowerCase().includes(query)) {
+      const key = `collection:${collection.id}`
+      groups.set(key, { key, id: collection.id, name: collection.name, coins: [] })
+    }
+  }
 
   for (const coin of coins) {
+    const collection = coin.coin_collection_id == null ? null : collectionsById.get(String(coin.coin_collection_id))
+    if (collection) {
+      const key = `collection:${collection.id}`
+      if (!groups.has(key)) groups.set(key, { key, id: collection.id, name: collection.name, coins: [] })
+      groups.get(key).coins.push(coin)
+      continue
+    }
     const collectionName = String(coin.collection_name ?? '').trim()
     if (!collectionName) {
       ungrouped.push(coin)
@@ -34,6 +50,28 @@ export function toggleCoinGroup(expandedGroups, key) {
 
 export function coinSubgroupKey(collectionKey, subgroupKey) {
   return JSON.stringify([collectionKey, subgroupKey])
+}
+
+export function parseCoinCollectionLinks(text) {
+  if (typeof text !== 'string') return { links: [], error: 'Reference links must be text.' }
+  const links = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  for (const link of links) {
+    try {
+      const url = new URL(link)
+      if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Invalid URL')
+    } catch {
+      return { links: [], error: 'Each reference link must be a complete HTTP or HTTPS URL.' }
+    }
+  }
+  return { links, error: null }
+}
+
+export function coinCollectionAssignment(choice, newName) {
+  if (choice === '__create_new_collection__') return { collection_name: String(newName ?? '').trim() }
+  if (typeof choice === 'string' && choice.startsWith('existing:')) {
+    return { coin_collection_id: choice.slice('existing:'.length) }
+  }
+  return { coin_collection_id: null }
 }
 
 export function isValidCoinQuantity(quantity) {
@@ -113,6 +151,17 @@ export function getCollectionCoinDefaults(coins, collectionName) {
   const matches = coins.filter(coin =>
     String(coin.collection_name ?? '').trim().toLocaleLowerCase() === key
   )
+  return getCoinDefaults(matches)
+}
+
+export function getCollectionCoinDefaultsById(coins, collectionId) {
+  if (collectionId == null || collectionId === '') return {}
+  return getCoinDefaults(coins.filter(coin =>
+    coin.coin_collection_id != null && String(coin.coin_collection_id) === String(collectionId)
+  ))
+}
+
+function getCoinDefaults(matches) {
   const defaults = {}
   for (const field of ['name', 'denomination', 'composition']) {
     const values = getCoinFieldValues(matches, field)

@@ -103,6 +103,12 @@ const routes = [
     meta: { requiresAuth: true}
   },
   {
+    path: "/coins/collections",
+    name: "CoinCollections",
+    component: () => import('@/views/coins/CoinCollections.vue'),
+    meta: { requiresAuth: true}
+  },
+  {
     path: "/coins/:id/edit",
     name: "CoinEdit",
     props: true,

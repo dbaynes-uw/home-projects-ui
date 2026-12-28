@@ -15,6 +15,7 @@
             <i class="fas fa-table" aria-hidden="true"></i> Table
           </button>
         </div>
+        <BaseButton variant="secondary" @click="manageCollections()">Collections</BaseButton>
         <BaseButton variant="primary" icon="plus" @click="router.push({ name: 'CoinCreate' })">Add a coin</BaseButton>
       </div>
     </header>
@@ -37,18 +38,20 @@
       <i class="fas fa-triangle-exclamation"></i><p>{{ loadError }}</p>
       <BaseButton variant="secondary" @click="loadCoins">Try again</BaseButton>
     </div>
-    <div v-else-if="filteredCoins.length && currentView === 'cards'" class="coin-grid">
+    <div v-else-if="collectionGroups.length && currentView === 'cards'" class="coin-grid">
       <section v-for="group in collectionGroups" :key="group.key" class="coin-group">
         <header class="coin-group__header">
           <h2>
-            <button type="button" class="coin-group__toggle" :aria-expanded="expandedGroups.has(group.key)" @click="toggleGroup(group.key)">
+            <button type="button" class="coin-group__toggle" :aria-expanded="expandedGroups.has(group.key)" :title="group.id != null ? 'Click to expand or collapse; double-click for collection details' : 'Click to expand or collapse'" @click="toggleGroup(group.key)" @dblclick.stop="group.id != null && manageCollections(group.id)">
               <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
               <span>{{ group.name }}</span>
               <span class="coin-group__count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
             </button>
           </h2>
+          <button v-if="group.id != null" type="button" class="collection-details-link" :aria-label="`View ${group.name} collection details`" @click="manageCollections(group.id)">Details</button>
         </header>
         <div v-if="expandedGroups.has(group.key)" class="coin-subgroups">
+          <p v-if="!group.coins.length" class="empty-group">No coins in this collection yet.</p>
           <section v-for="subgroup in groupCoinsByYearAndMint(group.coins)" :key="subgroup.key" class="coin-subgroup">
             <h3 class="coin-subgroup__heading">
               <button type="button" class="coin-subgroup__toggle" :aria-expanded="isSubgroupExpanded(group.key, subgroup.key)" @click="toggleSubgroup(group.key, subgroup.key)">
@@ -64,7 +67,7 @@
         </div>
       </section>
     </div>
-    <CoinIndex v-else-if="filteredCoins.length" :coins="filteredCoins" :expanded-groups="expandedGroups" :expanded-subgroups="expandedSubgroups" @toggle-group="toggleGroup" @toggle-subgroup="toggleSubgroup" @edit="editCoin" @delete="confirmDelete" />
+    <CoinIndex v-else-if="collectionGroups.length" :coins="filteredCoins" :collections="collectionStore.collections" :search="searchText" :expanded-groups="expandedGroups" :expanded-subgroups="expandedSubgroups" @view-collection="manageCollections" @toggle-group="toggleGroup" @toggle-subgroup="toggleSubgroup" @edit="editCoin" @delete="confirmDelete" />
     <div v-else class="state-panel empty-state">
       <span class="empty-medallion"><i class="fas fa-coins"></i></span>
       <h2>{{ searchText ? 'No matching coins' : 'Your collection starts here' }}</h2>
@@ -84,11 +87,13 @@ import ConfirmDialogue from '@/components/ConfirmDialogue.vue'
 import CoinCard from '@/components/coins/CoinCard.vue'
 import CoinIndex from '@/components/coins/CoinIndex.vue'
 import { useCoinStore } from '@/stores/coins/CoinStore.js'
+import { useCoinCollectionStore } from '@/stores/coins/CoinCollectionStore.js'
 import { coinSubgroupKey, groupCoinsByCollection, groupCoinsByYearAndMint, toggleCoinGroup } from '@/utils/coinGroups.js'
 
 const router = useRouter()
 const route = useRoute()
 const coinStore = useCoinStore()
+const collectionStore = useCoinCollectionStore()
 const confirmDialogue = ref(null)
 const searchText = ref('')
 const loadError = ref('')
@@ -96,7 +101,7 @@ const currentView = ref(route.query.view === 'table' ? 'table' : 'cards')
 const expandedGroups = ref(new Set())
 const expandedSubgroups = ref(new Set())
 const coins = computed(() => coinStore.allCoins)
-const isLoading = computed(() => coinStore.isLoading)
+const isLoading = computed(() => coinStore.isLoading || collectionStore.loading)
 const filteredCoins = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase()
   if (!query) return coins.value
@@ -105,7 +110,7 @@ const filteredCoins = computed(() => {
     coin.grade, coin.composition, coin.notes,
   ].some(value => String(value ?? '').toLocaleLowerCase().includes(query)))
 })
-const collectionGroups = computed(() => groupCoinsByCollection(filteredCoins.value))
+const collectionGroups = computed(() => groupCoinsByCollection(filteredCoins.value, collectionStore.collections, searchText.value))
 
 onMounted(loadCoins)
 
@@ -124,10 +129,14 @@ function toggleSubgroup(groupKey, subgroupKey) {
 async function loadCoins() {
   loadError.value = ''
   try {
-    await coinStore.fetchCoins()
+    await Promise.all([coinStore.fetchCoins(), collectionStore.fetchCollections()])
   } catch {
     loadError.value = 'We could not load your coin collection. Check your connection and try again.'
   }
+}
+
+function manageCollections(id) {
+  router.push({ name: 'CoinCollections', query: { view: currentView.value, ...(id != null ? { collection: String(id) } : {}) } })
 }
 
 function editCoin(coin) {
@@ -179,8 +188,11 @@ h1 i { color: #bd8a2c; }
 .search-box input { width: 100%; padding: 0; border: 0; outline: 0; color: #26344d; background: transparent; font: inherit; }
 .result-count { color: #728096; font-size: 0.85rem; white-space: nowrap; }
 .coin-grid { display: flex; flex-direction: column; gap: 1.4rem; }
-.coin-group__header { margin-bottom: 0.75rem; border-bottom: 1px solid #e4e9f2; }
-.coin-group__header h2 { margin: 0; font-size: 1.1rem; }
+.coin-group__header { display: flex; align-items: center; gap: .75rem; margin-bottom: 0.75rem; border-bottom: 1px solid #e4e9f2; }
+.coin-group__header h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.1rem; }
+.collection-details-link { border: 0; background: transparent; color: #3659a7; font: inherit; font-size: .85rem; cursor: pointer; }
+.collection-details-link:hover { text-decoration: underline; }
+.empty-group { color: #718096; font-size: .9rem; margin: 0 0 1rem; }
 .coin-group__toggle { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.25rem; border: 0; background: transparent; color: #27344d; font: inherit; text-align: left; cursor: pointer; }
 .coin-group__toggle:hover { color: #3659a7; }
 .coin-group__toggle:focus-visible { outline: 2px solid #5575bb; outline-offset: 2px; }
