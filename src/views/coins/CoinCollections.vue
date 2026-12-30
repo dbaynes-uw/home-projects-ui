@@ -3,7 +3,7 @@
     <nav class="breadcrumbs" aria-label="Breadcrumb"><router-link :to="backRoute">← Coin collection</router-link><span> / Collections</span></nav>
     <header class="page-heading">
       <div><p class="eyebrow">COLLECTOR'S CABINET</p><h1>Coin Collections</h1><p>Keep the stories and references behind your coins.</p></div>
-      <BaseButton type="button" variant="primary" :disabled="busy || loading" @click="startCreate">Add collection</BaseButton>
+      <BaseButton v-if="!editing" type="button" variant="primary" :disabled="busy || loading" @click="startCreate">Add collection</BaseButton>
     </header>
 
     <p v-if="loading" role="status" class="notice">Loading collections…</p>
