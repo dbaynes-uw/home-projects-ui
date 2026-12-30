@@ -135,8 +135,26 @@
         <section class="form-section">
           <h2>Value and notes</h2>
           <div class="field-grid">
-            <BaseTextField v-model="form.purchase_price" label="Purchase price (USD)" type="number" min="0" step="0.01" placeholder="0.00" />
-            <BaseTextField v-model="form.estimated_value" label="Estimated value (USD)" type="number" min="0" step="0.01" placeholder="0.00" />
+            <BaseTextField
+              v-model="form.purchase_price"
+              label="Purchase price (USD)"
+              type="text"
+              inputmode="decimal"
+              prepend-icon="currency-usd"
+              placeholder="0.00"
+              @focus="unformatCurrencyInput('purchase_price')"
+              @blur="formatCurrencyInput('purchase_price')"
+            />
+            <BaseTextField
+              v-model="form.estimated_value"
+              label="Estimated value (USD)"
+              type="text"
+              inputmode="decimal"
+              prepend-icon="currency-usd"
+              placeholder="0.00"
+              @focus="unformatCurrencyInput('estimated_value')"
+              @blur="formatCurrencyInput('estimated_value')"
+            />
             <BaseTextField v-model="form.url_to_reference" label="Reference URL" type="url" placeholder="https://…" />
             <BaseTextarea v-model="form.notes" label="Notes" rows="4" placeholder="Condition, provenance, or other details…" class="notes-field" />
           </div>
@@ -186,6 +204,7 @@ const compositionChoice = ref('')
 const NEW_COLLECTION = '__create_new_collection__'
 const collectionChoice = ref('')
 let autoFilledDetails = {}
+const currencyFields = ['purchase_price', 'estimated_value']
 const returnView = route.query.view === 'table' ? 'table' : 'cards'
 const collectionRoute = computed(() => ({ name: 'Coins', query: { view: returnView } }))
 const nameOptions = computed(() => {
@@ -229,6 +248,24 @@ function attributeOptions(field, newLabel) {
 function currentAttributeChoice(value, options) {
   const current = String(value ?? '').trim().toLocaleLowerCase()
   return options.find(option => option.value.startsWith('existing:') && option.title.toLocaleLowerCase() === current)?.value || ''
+}
+
+function cleanCurrencyInput(value) {
+  return String(value ?? '').replace(/[$,\s]/g, '')
+}
+
+function isValidCurrencyInput(value) {
+  return value === '' || /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(value)
+}
+
+function unformatCurrencyInput(field) {
+  form[field] = cleanCurrencyInput(form[field])
+}
+
+function formatCurrencyInput(field) {
+  const value = cleanCurrencyInput(form[field])
+  if (!value || !isValidCurrencyInput(value)) return
+  form[field] = Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 onMounted(async () => {
@@ -335,8 +372,13 @@ async function saveCoin() {
     errorMessage.value = 'Please enter a new composition or choose No composition.'
     return
   }
+  if (currencyFields.some(field => !isValidCurrencyInput(cleanCurrencyInput(form[field])))) {
+    errorMessage.value = 'Enter purchase price and estimated value as non-negative USD amounts with up to two decimal places.'
+    return
+  }
   errorMessage.value = ''
   const payload = { ...form, name: form.name.trim() }
+  for (const field of currencyFields) payload[field] = cleanCurrencyInput(payload[field])
   delete payload.coin_collection_id
   delete payload.collection_name
   Object.assign(payload, coinCollectionAssignment(collectionChoice.value, form.collection_name))
