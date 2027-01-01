@@ -12,7 +12,7 @@
       <aside class="collection-list" aria-label="Collections">
         <p v-if="!collections.length" class="empty">No collections yet. Add one to get started.</p>
         <button v-for="item in sortedCollections" :key="item.id" type="button" class="collection-list__item" :class="{ active: selectedId === String(item.id) && !creating }" @click="selectCollection(item.id)">
-          <span>{{ item.name }}</span><small>{{ coinCount(item.id) }} {{ coinCount(item.id) === 1 ? 'coin' : 'coins' }}</small>
+          <span>{{ item.name }}</span><small>{{ coinCount(item.id) }} {{ coinCount(item.id) === 1 ? 'coin' : 'coins' }} · {{ formatCurrency(collectionEstimatedValue(item.id)) }}</small>
         </button>
       </aside>
 
@@ -33,7 +33,7 @@
           </form>
         </template>
         <template v-else-if="selectedCollection">
-          <div class="details-header"><div><p class="eyebrow">COLLECTION DETAILS</p><h2>{{ selectedCollection.name }}</h2><p class="muted">{{ coinCount(selectedCollection.id) }} {{ coinCount(selectedCollection.id) === 1 ? 'coin' : 'coins' }}</p></div>
+          <div class="details-header"><div><p class="eyebrow">COLLECTION DETAILS</p><h2>{{ selectedCollection.name }}</h2><p class="muted">{{ coinCount(selectedCollection.id) }} {{ coinCount(selectedCollection.id) === 1 ? 'coin' : 'coins' }} · {{ formatCurrency(collectionEstimatedValue(selectedCollection.id)) }} estimated value</p></div>
             <div class="actions"><BaseButton type="button" variant="primary" :disabled="busy" @click="startEdit">Edit</BaseButton><BaseButton type="button" variant="danger" :disabled="busy" @click="deleteCollection">Delete</BaseButton></div>
           </div>
           <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
@@ -97,6 +97,19 @@ async function loadData() {
 
 function coinCount(id) {
   return coinStore.allCoins.filter(coin => String(coin.coin_collection_id) === String(id)).length
+}
+
+function collectionEstimatedValue(id) {
+  return coinStore.allCoins
+    .filter(coin => String(coin.coin_collection_id) === String(id))
+    .reduce((total, coin) => {
+      const value = Number(String(coin.estimated_value ?? '').replace(/[$,\s]/g, ''))
+      return total + (Number.isFinite(value) && value >= 0 ? value : 0)
+    }, 0)
+}
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
 }
 
 function selectCollection(id) {

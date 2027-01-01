@@ -19,7 +19,7 @@
               <button type="button" class="group-toggle" :aria-expanded="expandedGroups.has(group.key)" :title="group.id != null ? 'Click to expand or collapse; double-click for collection details' : 'Click to expand or collapse'" @click="$emit('toggle-group', group.key)" @dblclick.stop="group.id != null && $emit('view-collection', group.id)">
                 <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
                 <span>{{ group.name }}</span>
-                <span class="group-count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
+                <span class="group-count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }} · {{ formatCurrency(groupEstimatedValue(group)) }}</span>
               </button>
               <button v-if="group.id != null" type="button" class="collection-details-link" :aria-label="`View ${group.name} collection details`" @click="$emit('view-collection', group.id)">Details</button>
             </div>
@@ -73,6 +73,7 @@ import { coinSubgroupKey, groupCoinsByCollection, groupCoinsByYearAndMint } from
 
 const props = defineProps({
   coins: { type: Array, default: () => [] },
+  allCoins: { type: Array, default: () => [] },
   collections: { type: Array, default: () => [] },
   search: { type: String, default: '' },
   expandedGroups: { type: Set, default: () => new Set() },
@@ -110,6 +111,15 @@ const sortedCoins = computed(() => [...props.coins].sort((a, b) => {
   return sortDirection.value === 'asc' ? comparison : -comparison
 }))
 const groupedCoins = computed(() => groupCoinsByCollection(sortedCoins.value, props.collections, props.search))
+const allGroupedCoins = computed(() => groupCoinsByCollection(props.allCoins, props.collections))
+
+function groupEstimatedValue(group) {
+  const fullGroup = allGroupedCoins.value.find(item => item.key === group.key)
+  return (fullGroup?.coins || []).reduce((total, coin) => {
+    const value = Number(String(coin.estimated_value ?? '').replace(/[$,\s]/g, ''))
+    return total + (Number.isFinite(value) && value >= 0 ? value : 0)
+  }, 0)
+}
 
 function sortBy(field) {
   if (sortField.value === field) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
@@ -131,9 +141,9 @@ function sortIcon(field) {
 
 function formatCurrency(value) {
   if (value === null || value === undefined || value === '') return '—'
-  const amount = Number(value)
+  const amount = Number(String(value).replace(/[$,\s]/g, ''))
   return Number.isFinite(amount)
-    ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(amount)
+    ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
     : '—'
 }
 

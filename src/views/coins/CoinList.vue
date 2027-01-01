@@ -45,7 +45,7 @@
             <button type="button" class="coin-group__toggle" :aria-expanded="expandedGroups.has(group.key)" :title="group.id != null ? 'Click to expand or collapse; double-click for collection details' : 'Click to expand or collapse'" @click="toggleGroup(group.key)" @dblclick.stop="group.id != null && manageCollections(group.id)">
               <i :class="expandedGroups.has(group.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true"></i>
               <span>{{ group.name }}</span>
-              <span class="coin-group__count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }}</span>
+              <span class="coin-group__count">{{ group.coins.length }} {{ group.coins.length === 1 ? 'coin' : 'coins' }} · {{ formatCurrency(groupEstimatedValue(group)) }}</span>
             </button>
           </h2>
           <button v-if="group.id != null" type="button" class="collection-details-link" :aria-label="`View ${group.name} collection details`" @click="manageCollections(group.id)">Details</button>
@@ -67,7 +67,7 @@
         </div>
       </section>
     </div>
-    <CoinIndex v-else-if="collectionGroups.length" :coins="filteredCoins" :collections="collectionStore.collections" :search="searchText" :expanded-groups="expandedGroups" :expanded-subgroups="expandedSubgroups" @view-collection="manageCollections" @toggle-group="toggleGroup" @toggle-subgroup="toggleSubgroup" @edit="editCoin" @delete="confirmDelete" />
+    <CoinIndex v-else-if="collectionGroups.length" :coins="filteredCoins" :all-coins="coins" :collections="collectionStore.collections" :search="searchText" :expanded-groups="expandedGroups" :expanded-subgroups="expandedSubgroups" @view-collection="manageCollections" @toggle-group="toggleGroup" @toggle-subgroup="toggleSubgroup" @edit="editCoin" @delete="confirmDelete" />
     <div v-else class="state-panel empty-state">
       <span class="empty-medallion"><i class="fas fa-coins"></i></span>
       <h2>{{ searchText ? 'No matching coins' : 'Your collection starts here' }}</h2>
@@ -111,6 +111,7 @@ const filteredCoins = computed(() => {
   ].some(value => String(value ?? '').toLocaleLowerCase().includes(query)))
 })
 const collectionGroups = computed(() => groupCoinsByCollection(filteredCoins.value, collectionStore.collections, searchText.value))
+const allCollectionGroups = computed(() => groupCoinsByCollection(coins.value, collectionStore.collections))
 
 onMounted(loadCoins)
 
@@ -139,6 +140,14 @@ function manageCollections(id) {
   router.push({ name: 'CoinCollections', query: { view: currentView.value, ...(id != null ? { collection: String(id) } : {}) } })
 }
 
+function groupEstimatedValue(group) {
+  const fullGroup = allCollectionGroups.value.find(item => item.key === group.key)
+  return (fullGroup?.coins || []).reduce((total, coin) => {
+    const value = Number(String(coin.estimated_value ?? '').replace(/[$,\s]/g, ''))
+    return total + (Number.isFinite(value) && value >= 0 ? value : 0)
+  }, 0)
+}
+
 function editCoin(coin) {
   router.push({ name: 'CoinEdit', params: { id: coin.id }, query: { view: currentView.value } })
 }
@@ -159,7 +168,7 @@ async function confirmDelete(coin) {
 }
 
 function formatCurrency(value) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value) || 0)
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value) || 0)
 }
 </script>
 
